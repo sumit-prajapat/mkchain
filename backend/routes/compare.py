@@ -9,11 +9,12 @@ from fastapi import APIRouter, HTTPException, Request, Depends
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from database import get_db
-from services.blockchain import fetch_transactions, classify_address
+from services.blockchain import BlockchainAPIError, CHAIN_CONFIG, normalize_address, validate_address
 from services.darkweb import check_darkweb, check_all_addresses, get_risk_boost
 from services.graph import build_hop_graph, compute_node_risks, detect_all_patterns, serialize_graph
 from services.usage_tracker import get_usage_tracker
-from ml.risk_scorer import ml_risk_score, get_risk_explanation
+from ml.risk_scorer import apply_darkweb_floor, ml_risk_score, get_risk_explanation
+from routes.analysis import blockchain_error_to_http
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -28,11 +29,11 @@ class CompareRequest(BaseModel):
 
 async def _quick_analyze(address: str, chain: str) -> dict:
     """Lightweight single-hop analysis for comparison."""
-    address = address.lower().strip()
+    address = normalize_address(address, chain)
     try:
         G, hop_map, all_txns = await build_hop_graph(address, chain, max_hops=1)
-    except Exception as e:
-        raise HTTPException(502, f"Blockchain API error for {address[:10]}...: {str(e)}")
+    except BlockchainAPIError as e:
+        raise blockchain_error_to_http(e)
 
     txns  = all_txns.get(address, [])
     flags = detect_all_patterns(G, address, txns, hop_map)
@@ -46,11 +47,7 @@ async def _quick_analyze(address: str, chain: str) -> dict:
     graph_data = serialize_graph(G, node_risks, address)
     risk_score, risk_label, _ = ml_risk_score(txns, flags, graph_data)
 
-    dw_boost = get_risk_boost(darkweb_hits)
-    if dw_boost > 0:
-        risk_score = max(risk_score, min(dw_boost + risk_score * 0.3, 100.0))
-        if risk_score >= 90:   risk_label = "CRITICAL"
-        elif risk_score >= 65: risk_label = "HIGH"
+    risk_score, risk_label = apply_darkweb_floor(risk_score, get_risk_boost(darkweb_hits))
 
     risk_exp      = get_risk_explanation(risk_score, flags, txns, chain)
     total_volume  = sum(t.get("value", 0) for t in txns)
@@ -130,13 +127,20 @@ async def compare_wallets(request: Request, req: CompareRequest, db: Session = D
     """
     org_id = getattr(request.state, 'organization_id', None)
     
-    if req.address_a.lower() == req.address_b.lower() and req.chain_a == req.chain_b:
+    chain_a, chain_b = req.chain_a.lower(), req.chain_b.lower()
+    for address, chain in ((req.address_a, chain_a), (req.address_b, chain_b)):
+        if chain not in CHAIN_CONFIG:
+            raise HTTPException(400, f"Unsupported chain: {chain}")
+        if not validate_address(address, chain):
+            raise HTTPException(400, f"Invalid {chain.upper()} address format: {address}")
+
+    if normalize_address(req.address_a, chain_a) == normalize_address(req.address_b, chain_b) and chain_a == chain_b:
         raise HTTPException(400, "Cannot compare a wallet with itself")
 
     # Run both analyses concurrently
     result_a, result_b = await asyncio.gather(
-        _quick_analyze(req.address_a, req.chain_a),
-        _quick_analyze(req.address_b, req.chain_b),
+        _quick_analyze(req.address_a, chain_a),
+        _quick_analyze(req.address_b, chain_b),
         return_exceptions=False,
     )
 

@@ -3,14 +3,15 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import WalletAnalysis, Transaction, GraphNode, GraphEdge
 from schemas import AnalyzeRequest, AnalysisResponse, AnalysisSummary
-from services.blockchain import fetch_wallet_balance, KNOWN_MIXERS
+from services.blockchain import BlockchainAPIError, CHAIN_CONFIG, KNOWN_MIXERS, normalize_address, validate_address
 from services.graph import build_hop_graph, compute_node_risks, detect_all_patterns, serialize_graph
 from services.darkweb import check_darkweb, check_all_addresses, get_risk_boost
-from ml.risk_scorer import ml_risk_score, get_risk_explanation
+from ml.risk_scorer import apply_darkweb_floor, ml_risk_score, get_risk_explanation
 from services.ai_summary import generate_ai_summary
 from services.usage_tracker import get_usage_tracker
+from datetime import datetime, timedelta
 from typing import List
-import re
+import os
 import uuid
 import logging
 
@@ -19,12 +20,20 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def validate_address(address: str, chain: str) -> bool:
-    if chain in ("eth", "polygon"):
-        return bool(re.match(r'^0x[a-fA-F0-9]{40}$', address))
-    elif chain == "btc":
-        return bool(re.match(r'^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$|^bc1[a-z0-9]{39,59}$', address))
-    return False
+def _cache_ttl() -> timedelta:
+    """How long a stored analysis is reused before the wallet is re-fetched."""
+    return timedelta(hours=float(os.getenv("ANALYSIS_CACHE_TTL_HOURS", "24")))
+
+
+def blockchain_error_to_http(exc: BlockchainAPIError) -> HTTPException:
+    """Upstream explorer failures: the wallet is unknown, so nothing is scored or stored."""
+    if exc.rate_limited:
+        return HTTPException(
+            status_code=503,
+            detail=f"{exc} Nothing was saved; try again in a minute.",
+            headers={"Retry-After": "60"},
+        )
+    return HTTPException(status_code=502, detail=f"Blockchain API error: {exc}. Nothing was saved.")
 
 
 @router.post("/analyze", response_model=AnalysisResponse)
@@ -45,20 +54,23 @@ async def analyze_wallet(req: AnalyzeRequest, request: Request, db: Session = De
     user_id = request.state.user_id
     
     if not org_id or not user_id:
-        raise HTTPException(status_code=401, detail="Missing organization or user context")
+        raise HTTPException(status_code=403, detail="No organization selected. Create or join an organization first.")
     
-    address = req.address.lower().strip()
     chain   = req.chain.lower()
+    if chain not in CHAIN_CONFIG:
+        raise HTTPException(status_code=400, detail=f"Unsupported chain: {req.chain}")
+    address = normalize_address(req.address, chain)   # BTC base58 keeps its case
     hops    = max(1, min(req.hops, 3))   # clamp 1-3
 
-    if not validate_address(req.address, chain):
+    if not validate_address(address, chain):
         raise HTTPException(status_code=400, detail=f"Invalid {chain.upper()} address format")
 
-    # ── Return cached result if exists (filtered by organization) ──────────────
+    # ── Return a recent cached result if one exists (filtered by organization) ─
     existing = db.query(WalletAnalysis).filter(
         WalletAnalysis.address == address,
         WalletAnalysis.chain   == chain,
         WalletAnalysis.org_id  == uuid.UUID(org_id),
+        WalletAnalysis.created_at >= datetime.utcnow() - _cache_ttl(),
     ).order_by(WalletAnalysis.created_at.desc()).first()
 
     if existing:
@@ -94,8 +106,8 @@ async def analyze_wallet(req: AnalyzeRequest, request: Request, db: Session = De
     # ── Build multi-hop graph ────────────────────────────────────────────────
     try:
         G, hop_map, all_txns = await build_hop_graph(address, chain, max_hops=hops)
-    except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Blockchain API error: {str(e)}")
+    except BlockchainAPIError as e:
+        raise blockchain_error_to_http(e)
 
     root_txns = all_txns.get(address, [])
 
@@ -119,13 +131,7 @@ async def analyze_wallet(req: AnalyzeRequest, request: Request, db: Session = De
     risk_score, risk_label, probabilities = ml_risk_score(root_txns, flags, graph_data)
 
     # ── Darkweb risk floor — if OFAC/darkweb match, score can't be below boost ──
-    dw_boost = get_risk_boost(darkweb_hits)
-    if dw_boost > 0:
-        risk_score = max(risk_score, min(dw_boost + risk_score * 0.3, 100.0))
-        if risk_score >= 90:
-            risk_label = "CRITICAL"
-        elif risk_score >= 65:
-            risk_label = "HIGH"
+    risk_score, risk_label = apply_darkweb_floor(risk_score, get_risk_boost(darkweb_hits))
 
     risk_exp = get_risk_explanation(risk_score, flags, root_txns, chain, probabilities)
 
@@ -182,7 +188,8 @@ async def analyze_wallet(req: AnalyzeRequest, request: Request, db: Session = De
             value        = tx.get("value",0),
             timestamp    = tx.get("timestamp",""),
             is_mixer     = tx.get("to","").lower() in KNOWN_MIXERS,
-            is_darkweb   = any(h["address"] in [tx.get("to",""), tx.get("from","")] for h in darkweb_hits),
+            is_darkweb   = any(h["address"].lower() in (tx.get("to","").lower(), tx.get("from","").lower())
+                               for h in darkweb_hits),
         ))
 
     db.commit()
@@ -233,7 +240,7 @@ async def list_analyses(request: Request, limit: int = 20, db: Session = Depends
     org_id = request.state.organization_id
     
     if not org_id:
-        raise HTTPException(status_code=401, detail="Missing organization context")
+        raise HTTPException(status_code=403, detail="No organization selected. Create or join an organization first.")
     
     # Track API call usage (non-blocking)
     try:
@@ -261,7 +268,7 @@ async def get_analysis(analysis_id: int, request: Request, db: Session = Depends
     org_id = request.state.organization_id
     
     if not org_id:
-        raise HTTPException(status_code=401, detail="Missing organization context")
+        raise HTTPException(status_code=403, detail="No organization selected. Create or join an organization first.")
     
     # Track API call usage (non-blocking)
     try:
@@ -309,7 +316,7 @@ async def delete_analysis(analysis_id: int, request: Request, db: Session = Depe
     org_id = request.state.organization_id
     
     if not org_id:
-        raise HTTPException(status_code=401, detail="Missing organization context")
+        raise HTTPException(status_code=403, detail="No organization selected. Create or join an organization first.")
     
     # Track API call usage (non-blocking)
     try:

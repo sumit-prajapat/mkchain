@@ -244,6 +244,24 @@ def extract_features(transactions: list, flags: list, graph_data: dict) -> np.nd
 LABEL_MAP    = {0: "LOW", 1: "MEDIUM", 2: "HIGH", 3: "CRITICAL"}
 SCORE_RANGES = {0: (0, 24), 1: (25, 49), 2: (50, 74), 3: (75, 100)}
 
+
+def risk_label_for_score(score: float) -> str:
+    """The single score -> label mapping used everywhere."""
+    if   score >= 75: return "CRITICAL"
+    elif score >= 50: return "HIGH"
+    elif score >= 25: return "MEDIUM"
+    return "LOW"
+
+
+def apply_darkweb_floor(score: float, boost: float) -> tuple:
+    """
+    Raise the score for OFAC/dark-web matches; never lowers it.
+    Returns (score, label) with the label recomputed from the final score.
+    """
+    if boost > 0:
+        score = max(score, min(boost + score * 0.3, 100.0))
+    return score, risk_label_for_score(score)
+
 def ml_risk_score(transactions: list, flags: list, graph_data: dict) -> tuple:
     """
     Run ML model to produce risk score and label.
@@ -266,11 +284,7 @@ def ml_risk_score(transactions: list, flags: list, graph_data: dict) -> tuple:
     final_score   = round(0.6 * score + 0.4 * rule_score, 1)
     final_score   = min(final_score, 100)
 
-    # Recalculate label from final score
-    if   final_score >= 75: label = "CRITICAL"
-    elif final_score >= 50: label = "HIGH"
-    elif final_score >= 25: label = "MEDIUM"
-    else:                   label = "LOW"
+    label = risk_label_for_score(final_score)
 
     prob_dict = {LABEL_MAP[i]: round(float(p), 3) for i, p in enumerate(proba)}
     return final_score, label, prob_dict

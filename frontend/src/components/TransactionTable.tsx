@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { AddressBadge } from "@/components/AddressBadge";
 import { EmptyState } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { formatDate } from "@/lib/chain";
+import { formatDate, parseTimestamp } from "@/lib/chain";
 import type { TxRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -40,8 +40,8 @@ export function TransactionTable({ transactions }: { transactions: TxRow[] }) {
         const bv = Number(b.value ?? 0);
         return asc ? av - bv : bv - av;
       }
-      const at = new Date(a.timestamp ?? 0).getTime();
-      const bt = new Date(b.timestamp ?? 0).getTime();
+      const at = parseTimestamp(a.timestamp)?.getTime() ?? 0;
+      const bt = parseTimestamp(b.timestamp)?.getTime() ?? 0;
       return asc ? at - bt : bt - at;
     });
     return rows;

@@ -8,7 +8,7 @@ import os
 # Add parent directory to path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from services.blockchain import fetch_transactions, DEMO_MODE
+from services.blockchain import fetch_transactions
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -18,7 +18,6 @@ async def test_analysis():
     print("\n" + "="*60)
     print("TESTING BLOCKCHAIN API WITH IMPROVEMENTS")
     print("="*60)
-    print(f"Demo Mode: {DEMO_MODE}")
     print()
     
     # Test 1: Known active address (Binance hot wallet)

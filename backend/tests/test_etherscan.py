@@ -1,9 +1,11 @@
-﻿import httpx
+import os
+
+import httpx
 import asyncio
 
 async def test_etherscan():
     address = "0x28c6c06298d514db089934071355e5743bf21d60"
-    api_key = "TNYWQWSTUV3T4QHRTU69P8UIBQF1N12CFQ"
+    api_key = os.environ["ETHERSCAN_API_KEY"]  # live call: run by hand, not in CI
     
     params = {
         "chainid": 1,
