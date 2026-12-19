@@ -17,6 +17,7 @@ import { Route as AuthenticatedAlertsRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedAnalyzeRouteImport } from './routes/_authenticated/analyze'
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
 import { Route as AuthenticatedCompareRouteImport } from './routes/_authenticated/compare'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedOsintRouteImport } from './routes/_authenticated/osint'
 import { Route as InviteTokenRouteImport } from './routes/invite/$token'
@@ -62,6 +63,11 @@ const AuthenticatedBillingRoute = AuthenticatedBillingRouteImport.update({
 const AuthenticatedCompareRoute = AuthenticatedCompareRouteImport.update({
   id: '/compare',
   path: '/compare',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedHistoryRoute = AuthenticatedHistoryRouteImport.update({
@@ -110,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/analyze': typeof AuthenticatedAnalyzeRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/compare': typeof AuthenticatedCompareRoute
+  '/dashboard': typeof AuthenticatedDashboardRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/osint': typeof AuthenticatedOsintRoute
   '/invite/$token': typeof InviteTokenRoute
@@ -126,6 +133,7 @@ export interface FileRoutesByTo {
   '/analyze': typeof AuthenticatedAnalyzeRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/compare': typeof AuthenticatedCompareRoute
+  '/dashboard': typeof AuthenticatedDashboardRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/osint': typeof AuthenticatedOsintRoute
   '/invite/$token': typeof InviteTokenRoute
@@ -144,6 +152,7 @@ export interface FileRoutesById {
   '/_authenticated/analyze': typeof AuthenticatedAnalyzeRoute
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
   '/_authenticated/compare': typeof AuthenticatedCompareRoute
+  '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/osint': typeof AuthenticatedOsintRoute
   '/invite/$token': typeof InviteTokenRoute
@@ -162,6 +171,7 @@ export interface FileRouteTypes {
     | '/analyze'
     | '/billing'
     | '/compare'
+    | '/dashboard'
     | '/history'
     | '/osint'
     | '/invite/$token'
@@ -178,6 +188,7 @@ export interface FileRouteTypes {
     | '/analyze'
     | '/billing'
     | '/compare'
+    | '/dashboard'
     | '/history'
     | '/osint'
     | '/invite/$token'
@@ -195,6 +206,7 @@ export interface FileRouteTypes {
     | '/_authenticated/analyze'
     | '/_authenticated/billing'
     | '/_authenticated/compare'
+    | '/_authenticated/dashboard'
     | '/_authenticated/history'
     | '/_authenticated/osint'
     | '/invite/$token'
@@ -271,6 +283,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCompareRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/history': {
       id: '/_authenticated/history'
       path: '/history'
@@ -328,6 +347,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAnalyzeRoute: typeof AuthenticatedAnalyzeRoute
   AuthenticatedBillingRoute: typeof AuthenticatedBillingRoute
   AuthenticatedCompareRoute: typeof AuthenticatedCompareRoute
+  AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
   AuthenticatedOsintRoute: typeof AuthenticatedOsintRoute
   AuthenticatedResultsIdRoute: typeof AuthenticatedResultsIdRoute
@@ -340,6 +360,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAnalyzeRoute: AuthenticatedAnalyzeRoute,
   AuthenticatedBillingRoute: AuthenticatedBillingRoute,
   AuthenticatedCompareRoute: AuthenticatedCompareRoute,
+  AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedOsintRoute: AuthenticatedOsintRoute,
   AuthenticatedResultsIdRoute: AuthenticatedResultsIdRoute,

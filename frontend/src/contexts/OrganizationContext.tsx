@@ -1,4 +1,4 @@
-﻿import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { endpoints } from '@/lib/api';
 
@@ -42,8 +42,8 @@ export function OrganizationProvider({ children }: { children: React.ReactNode }
 
       // Set current org from localStorage or use first org
       const savedOrgId = localStorage.getItem('currentOrgId');
-      if (savedOrgId) {
-        const saved = orgs.find(o => o.id === savedOrgId);
+      if (savedOrgId && Array.isArray(orgs)) {
+        const saved = (orgs as any[]).find((o: { id?: string }) => o.id === savedOrgId);
         if (saved) {
           setCurrentOrg(saved);
           return;
