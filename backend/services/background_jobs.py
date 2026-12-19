@@ -1,10 +1,14 @@
 """
 Background Job Scheduler Service
-Handles scheduled tasks for subscription billing system:
+Handles scheduled tasks for subscription billing system and authentication security:
 - Usage reset at start of billing periods
 - Trial expiration checks and notifications
 - Grace period expiration checks and subscription cancellations
 - Scheduled plan changes execution
+- Data retention cleanup
+- Audit log retention cleanup
+- Expired session cleanup
+- Watched-address alert checks
 """
 import logging
 from datetime import datetime, timedelta
@@ -19,6 +23,9 @@ from models_billing import Subscription, SubscriptionStatus, UsageMetric
 from services.subscription_manager import SubscriptionManager
 from services.payment_processor import PaymentProcessor
 from services.data_retention_cleanup import DataRetentionCleanupService
+from services.audit_logger import AuditLogger
+from services.session_manager import SessionManager
+from services import alert_monitor
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +112,42 @@ class BackgroundJobScheduler:
             )
             logger.info("Scheduled daily data retention cleanup job")
             
+            # Job 6: Audit log retention cleanup (runs daily at 3 AM UTC)
+            self.scheduler.add_job(
+                self._audit_log_retention_cleanup_job,
+                CronTrigger(hour=3, minute=0),  # Run at 3:00 AM UTC daily
+                id='audit_log_retention_cleanup_daily',
+                name='Daily Audit Log Retention Cleanup',
+                replace_existing=True
+            )
+            logger.info("Scheduled daily audit log retention cleanup job")
+            
+            # Job 7: Expired session cleanup (runs every hour)
+            self.scheduler.add_job(
+                self._expired_session_cleanup_job,
+                IntervalTrigger(hours=1),  # Run every hour
+                id='expired_session_cleanup_hourly',
+                name='Hourly Expired Session Cleanup',
+                replace_existing=True
+            )
+            logger.info("Scheduled hourly expired session cleanup job")
+            
+            # Job 8: Watched-address checks (creates alerts for new transactions)
+            interval = alert_monitor.check_interval_minutes()
+            if interval > 0:
+                self.scheduler.add_job(
+                    self._watched_address_check_job,
+                    IntervalTrigger(minutes=interval),
+                    id='watched_address_check',
+                    name='Watched Address Alert Check',
+                    replace_existing=True,
+                    max_instances=1,
+                    coalesce=True,
+                )
+                logger.info(f"Scheduled watched-address check every {interval} minutes")
+            else:
+                logger.info("Watched-address checks disabled (ALERT_CHECK_INTERVAL_MINUTES <= 0)")
+
             # Start the scheduler
             self.scheduler.start()
             logger.info("Background job scheduler started successfully")
@@ -471,6 +514,86 @@ class BackgroundJobScheduler:
             
         except Exception as e:
             logger.error(f"Data retention cleanup job failed: {e}")
+        finally:
+            if db:
+                db.close()
+    
+    async def _audit_log_retention_cleanup_job(self):
+        """
+        Job 6: Audit log retention cleanup
+        
+        This job runs daily at 3 AM UTC and deletes audit logs beyond
+        the retention period based on organization tier:
+        - Free/Pro tier: 90 days
+        - Enterprise tier: 1 year (365 days)
+        """
+        logger.info("Starting audit log retention cleanup job")
+        db = None
+        
+        try:
+            db = self.db_session_factory()
+            
+            # Initialize audit logger service
+            audit_logger = AuditLogger(db)
+            
+            # Run cleanup
+            deleted_count = await audit_logger.cleanup_old_logs()
+            
+            logger.info(
+                f"Audit log retention cleanup completed: {deleted_count} logs deleted"
+            )
+            
+        except Exception as e:
+            logger.error(f"Audit log retention cleanup job failed: {e}")
+        finally:
+            if db:
+                db.close()
+    
+    async def _expired_session_cleanup_job(self):
+        """
+        Job 7: Expired session cleanup
+        
+        This job runs every hour and marks expired sessions as inactive.
+        Expired sessions are those that have passed their expires_at timestamp.
+        """
+        logger.info("Starting expired session cleanup job")
+        db = None
+        
+        try:
+            db = self.db_session_factory()
+            
+            # Initialize session manager
+            session_manager = SessionManager(db=db)
+            
+            # Run cleanup
+            cleaned_count = await session_manager.cleanup_expired_sessions()
+            
+            logger.info(
+                f"Expired session cleanup completed: {cleaned_count} sessions marked as inactive"
+            )
+            
+        except Exception as e:
+            logger.error(f"Expired session cleanup job failed: {e}")
+        finally:
+            if db:
+                db.close()
+
+
+    async def _watched_address_check_job(self):
+        """
+        Job 8: check every active watched address for new transactions and
+        store alerts. The live alert stream picks them up from the database.
+        """
+        db = None
+        try:
+            db = self.db_session_factory()
+            summary = await alert_monitor.check_all_watched_addresses(db)
+            logger.info(
+                "Watched-address check: %(checked)d checked, %(failed)d failed, %(alerts)d new alerts",
+                summary,
+            )
+        except Exception as e:
+            logger.error(f"Watched-address check job failed: {e}")
         finally:
             if db:
                 db.close()

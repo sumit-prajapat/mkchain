@@ -13,7 +13,7 @@ const TYPES: Record<string, { label: string; icon: typeof Waves; tone: string }>
 };
 
 export function AlertCard({ alert, onRead }: { alert: AlertItem; onRead?: (a: AlertItem) => void }) {
-  const type = (alert.type ?? alert.alert_type ?? "new_tx").toLowerCase();
+  const type = (alert.alert_type ?? alert.type ?? "new_tx").toLowerCase();
   const meta = TYPES[type] ?? TYPES["new_tx"]!;
   const Icon = meta.icon;
   const read = alert.is_read ?? alert.read ?? false;

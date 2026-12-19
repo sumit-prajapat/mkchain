@@ -1,4 +1,4 @@
-﻿import axios from "axios";
+import axios from "axios";
 import { API_URL } from "./config";
 import { supabase } from "./supabase";
 import type {
@@ -10,33 +10,46 @@ import type {
   DarkwebStats,
   WatchedAddress,
   BillingDashboard,
+  InviteDetails,
 } from "./types";
 
 const api = axios.create({ baseURL: API_URL, timeout: 180_000 });
 
-api.interceptors.request.use(async (config) => {
+/** Authorization and organization headers sent with every API request. */
+async function authHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
   const {
     data: { session },
   } = await supabase.auth.getSession();
   if (session?.access_token) {
-    config.headers.Authorization = `Bearer ${session.access_token}`;
+    headers["Authorization"] = `Bearer ${session.access_token}`;
   }
-  
-  // Add organization context header
-  const currentOrgId = localStorage.getItem('currentOrgId');
+  const currentOrgId = typeof window !== "undefined" ? localStorage.getItem("currentOrgId") : null;
   if (currentOrgId) {
-    config.headers['X-Organization-ID'] = currentOrgId;
+    headers["X-Organization-ID"] = currentOrgId;
   }
-  
+  return headers;
+}
+
+async function handleUnauthorized() {
+  if (typeof window !== "undefined") {
+    await supabase.auth.signOut();
+    window.location.href = "/login";
+  }
+}
+
+api.interceptors.request.use(async (config) => {
+  for (const [key, value] of Object.entries(await authHeaders())) {
+    config.headers[key] = value;
+  }
   return config;
 });
 
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    if (error?.response?.status === 401 && typeof window !== "undefined") {
-      await supabase.auth.signOut();
-      window.location.href = "/login";
+    if (error?.response?.status === 401) {
+      await handleUnauthorized();
     }
     return Promise.reject(error);
   },
@@ -112,8 +125,8 @@ export const endpoints = {
     api.post<CompareResult>("/api/compare", body).then((r) => r.data),
 
   // Alert endpoints
-  watchAdd: (body: { address: string; chain: string; label?: string; threshold?: number }) =>
-    api.post<WatchedAddress>("/api/alerts/watch", body).then((r) => r.data),
+  watchAdd: (body: { address: string; chain: string; label?: string; alert_threshold?: number }) =>
+    api.post<{ message: string; id: number }>("/api/alerts/watch", body).then((r) => r.data),
 
   watchList: () =>
     api
@@ -127,8 +140,8 @@ export const endpoints = {
       .get<AlertItem[] | { alerts?: AlertItem[] }>("/api/alerts/feed")
       .then((r) => (Array.isArray(r.data) ? r.data : (r.data.alerts ?? []))),
 
-  alertRead: (body: { alert_id?: string; id?: string }) =>
-    api.post("/api/alerts/read", body).then((r) => r.data),
+  alertRead: (alertIds: Array<string | number>) =>
+    api.post("/api/alerts/read", { alert_ids: alertIds.map(Number) }).then((r) => r.data),
 
   checkNow: (id: string) => api.post(`/api/alerts/check-now/${id}`).then((r) => r.data),
 
@@ -169,10 +182,10 @@ export const endpoints = {
 
   // Invite Management
   getInvite: (token: string) =>
-    api.get(`/api/invites/${token}`).then((r) => r.data),
+    api.get<InviteDetails>(`/api/organizations/invites/${token}`).then((r) => r.data),
 
   acceptInvite: (token: string) =>
-    api.post(`/api/invites/${token}/accept`).then((r) => r.data),
+    api.post(`/api/organizations/invites/${token}/accept`).then((r) => r.data),
 
   // ========================================================================
   // BILLING & SUBSCRIPTION ENDPOINTS
@@ -184,7 +197,7 @@ export const endpoints = {
       api.get('/api/billing/subscriptions').then(r => r.data),
       api.get('/api/billing/usage/current').then(r => r.data),
       api.get('/api/billing/payment-methods').then(r => r.data),
-      api.get('/api/billing/invoices', { params: { limit: 5 } }).then(r => r.data?.invoices || r.data || []),
+      api.get('/api/billing/invoices', { params: { page_size: 5 } }).then(r => r.data?.invoices || r.data || []),
     ]);
     
     return {
@@ -204,7 +217,7 @@ export const endpoints = {
     api.post('/api/billing/subscriptions', body).then((r) => r.data),
 
   updateSubscription: (body: { new_plan_tier: string }) =>
-    api.patch('/api/billing/subscriptions', body).then((r) => r.data),
+    api.put('/api/billing/subscriptions', body).then((r) => r.data),
 
   cancelSubscription: (immediate = false) =>
     api.delete('/api/billing/subscriptions', { params: { immediate } }).then((r) => r.data),
@@ -220,7 +233,7 @@ export const endpoints = {
     api.post('/api/billing/payment-methods', { payment_method_id }).then((r) => r.data),
 
   setDefaultPaymentMethod: (id: number) =>
-    api.patch(`/api/billing/payment-methods/${id}`,   { is_default: true }).then((r) => r.data),
+    api.put(`/api/billing/payment-methods/${id}/default`).then((r) => r.data),
 
   removePaymentMethod: (id: number) =>
     api.delete(`/api/billing/payment-methods/${id}`).then((r) => r.data),
@@ -233,8 +246,8 @@ export const endpoints = {
     api.get('/api/billing/usage/history', { params: { periods } }).then((r) => r.data),
 
   // Invoices
-  listInvoices: (limit?: number) =>
-    api.get('/api/billing/invoices', { params: { limit } }).then((r) => r.data?.invoices || r.data || []),
+  listInvoices: (pageSize?: number) =>
+    api.get('/api/billing/invoices', { params: { page_size: pageSize } }).then((r) => r.data?.invoices || r.data || []),
 
   getInvoice: (id: number) =>
     api.get(`/api/billing/invoices/${id}`).then((r) => r.data),
@@ -247,6 +260,58 @@ function normalizeEntities(
   return data?.entities ?? data?.results ?? [];
 }
 
-export const streamUrl = `/api/alerts/stream`;
+/**
+ * Open the live alert stream (server-sent events). EventSource can't send an
+ * Authorization header, so this reads the stream with fetch instead.
+ * Resolves when the stream ends; rejects on network or HTTP errors.
+ */
+export async function readAlertStream(options: {
+  afterId?: number | undefined;
+  signal: AbortSignal;
+  onOpen?: () => void;
+  onAlert: (alert: AlertItem) => void;
+}): Promise<void> {
+  const params = options.afterId !== undefined ? `?after_id=${options.afterId}` : "";
+  const response = await fetch(`${API_URL}/api/alerts/stream${params}`, {
+    headers: { ...(await authHeaders()), Accept: "text/event-stream" },
+    signal: options.signal,
+  });
+  if (response.status === 401) {
+    await handleUnauthorized();
+    throw new Error("Not signed in");
+  }
+  if (!response.ok || !response.body) {
+    throw new Error(`Alert stream failed (HTTP ${response.status})`);
+  }
+  options.onOpen?.();
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += value.replace(/\r\n/g, "\n");
+    let end: number;
+    while ((end = buffer.indexOf("\n\n")) !== -1) {
+      const frame = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      const data = frame
+        .split("\n")
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => line.slice(5).trimStart())
+        .join("\n");
+      if (!data) continue; // keep-alive comment or retry hint
+      try {
+        const event = JSON.parse(data) as { type?: string } & AlertItem;
+        if (event.type === "alert") {
+          const { type: _frameType, ...alert } = event;
+          options.onAlert(alert);
+        }
+      } catch {
+        /* ignore malformed frames */
+      }
+    }
+  }
+}
 
 export default api;

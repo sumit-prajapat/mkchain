@@ -79,6 +79,8 @@ export interface Analysis {
   summary?: string | undefined;
   transaction_count?: number | undefined;
   total_value?: number | undefined;
+  total_txns?: number | undefined;
+  total_volume?: number | undefined;
 }
 
 export interface DarkwebStats {
@@ -119,16 +121,30 @@ export interface WatchedAddress {
   address: string;
   chain?: string | undefined;
   label?: string | undefined;
-  threshold?: number | undefined;
+  alert_threshold?: number | undefined;
   last_checked?: string | undefined;
+  alert_count?: number | undefined;
   unread_count?: number | undefined;
   created_at?: string | undefined;
+}
+
+/** An invitation looked up by its token (GET /api/organizations/invites/:token). */
+export interface InviteDetails {
+  organization_id: string;
+  organization?: { id: string; name: string; slug: string; plan_tier?: string | null } | null;
+  email: string;
+  role: string;
+  expires_at: string;
+  accepted_at?: string | null;
+  created_at: string;
 }
 
 export interface AlertItem {
   id: string;
   type?: string; // new_tx | high_risk | mixer | darkweb
   alert_type?: string | undefined;
+  watched_id?: number | undefined;
+  tx_hash?: string | undefined;
   address?: string | undefined;
   chain?: string | undefined;
   message?: string | undefined;
@@ -240,6 +256,16 @@ export interface BillingDashboard {
   payment_methods: PaymentMethod[];
   recent_invoices: Invoice[];
   plan_limits: PlanFeatures;
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  slug?: string;
+  plan_tier?: PlanTier | string;
+  owner_id?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface ProrationPreview {
