@@ -1,89 +1,372 @@
-﻿# MKChain - Blockchain Forensics Intelligence Platform
+﻿# 🔗 MKChain - Blockchain Forensics Intelligence Platform
 
-> Enterprise-grade blockchain analysis platform for cryptocurrency investigations
+> Enterprise-grade blockchain analysis and forensics platform for cryptocurrency investigations. Track illicit flows, detect money laundering patterns, and identify sanctioned entities across Ethereum, Bitcoin, and Polygon networks.
 
-[![Live](https://img.shields.io/badge/demo-live-brightgreen)](https://mkchain.vercel.app) [![API](https://img.shields.io/badge/API-HuggingFace-yellow)](https://mk1311-mk1311-mkchain-api.hf.space) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-
-
-[![Live](https://img.shields.io/badge/demo-live-brightgreen)](https://mkchain.vercel.app) [![API](https://img.shields.io/badge/API-HuggingFace-yellow)](https://mk1311-mk1311-mkchain-api.hf.space) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Live Demo](https://img.shields.io/badge/demo-live-brightgreen)](https://mkchain.vercel.app)
+[![API](https://img.shields.io/badge/API-HuggingFace-yellow)](https://mk1311-mk1311-mkchain-api.hf.space)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ---
 
-## Overview
+## 📋 Table of Contents
 
-MKChain provides professional blockchain forensics for tracking cryptocurrency flows. Built for investigators, compliance teams, and security researchers.
+- [Overview](#-overview)
+- [Features](#-features)
+- [Architecture](#-architecture)
+- [Quick Start](#-quick-start)
+- [API Reference](#-api-reference)
+- [Deployment](#-deployment)
+- [Contributing](#-contributing)
+- [License](#-license)
 
-### Key Features
+---
 
-- Multi-Chain Analysis - Ethereum, Bitcoin, Polygon
-- ML Risk Scoring - Random Forest with 2,300+ samples
-- Pattern Detection - Mixers, peel chains, structuring
-- Dark Web Intelligence - OFAC, threat actors
-- 3D/2D Graph Visualization
-- AI-Powered Reports
-- Multi-Tenant Architecture
-- Real-Time Monitoring
+## 🌟 Overview
 
+MKChain is a professional blockchain forensics platform designed for investigators, compliance teams, and security researchers. Analyze transaction patterns, trace fund flows, and identify high-risk wallets with machine learning-powered risk assessment.
+
+### Why MKChain?
+
+- **Multi-Chain Support** - Analyze Ethereum, Bitcoin, and Polygon in one platform
+- **Advanced Detection** - 9 behavioral pattern detectors including mixers, peel chains, and structuring
+- **ML Risk Scoring** - Random Forest classifier trained on 2,300+ real-world samples
+- **Visual Analytics** - Interactive 3D/2D transaction graphs for investigation workflows
+- **Enterprise Ready** - Multi-tenant architecture with role-based access control
+- **Production Deployed** - Live on Vercel + HuggingFace with Supabase backend
 
 ### Live Demo
 
-- Web: https://mkchain.vercel.app
-- API: https://mk1311-mk1311-mkchain-api.hf.space/docs
+**Web App:** [mkchain.vercel.app](https://mkchain.vercel.app)
+**API Docs:** [mk1311-mk1311-mkchain-api.hf.space/docs](https://mk1311-mk1311-mkchain-api.hf.space/docs)
 
-Try: 0x28c6c06298d514db089934071355e5743bf21d60 (Binance)
-
----
-
-
-## Tech Stack
-
-**Frontend:** React 19, TypeScript, TanStack Router, Tailwind CSS, Three.js, D3.js
-
-**Backend:** FastAPI, SQLAlchemy, NetworkX, scikit-learn, ReportLab
-
-**Infrastructure:** Supabase, Vercel, HuggingFace Spaces
+**Try these addresses:**
+- Ethereum: `0x28c6c06298d514db089934071355e5743bf21d60` (Binance hot wallet)
+- Bitcoin: `1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa` (Genesis block)
 
 ---
 
+## ✨ Features
 
-## Quick Start
+### 🔍 Analysis Capabilities
 
-Clone: git clone https://github.com/sumit-prajapat/mkchain.git
+**Multi-Hop Transaction Tracing**
+Follow cryptocurrency flows up to 3 hops deep. Build comprehensive transaction graphs showing wallet interactions and fund movement patterns.
 
-Backend: cd backend && pip install -r requirements.txt && uvicorn main:app --reload
+**Pattern Detection Suite**
+- Mixer Detection - Identify Tornado Cash, Wasabi, and other tumblers
+- Peel Chain Analysis - Detect systematic layering and fund splitting
+- Velocity Analysis - Flag high-frequency activity indicative of washing
+- Structuring Detection - Identify round-amount transactions for reporting evasion
+- Exchange Identification - Tag Binance, Coinbase, and other CEX wallets
+- Dormancy Alerts - Detect wallets with sudden activity after long periods
 
-Frontend: cd frontend && npm install && npm run dev
+**Dark Web Intelligence**
+Cross-reference against 100+ known threat actors:
+- OFAC Sanctioned Entities (SDN List)
+- Lazarus Group wallets (North Korea APT)
+- Hydra marketplace addresses
+- WannaCry ransomware wallets
+- Major darknet market operators
 
-Visit: http://localhost:5173
+### 🤖 Machine Learning
+
+**Risk Scoring Engine**
+- 0-100 risk score with 4-tier classification (LOW, MEDIUM, HIGH, CRITICAL)
+- Random Forest model with 21 behavioral features
+- Trained on 2,300+ labeled wallet samples
+- Explainable AI with detailed factor breakdowns
+
+**Behavioral Features**
+- Transaction velocity and frequency
+- Network centrality (PageRank)
+- Mixer proximity and interaction count
+- Fan-out/fan-in ratios
+- Value distribution patterns
+- Temporal activity patterns
+
+### 📊 Visualization
+
+**3D Force-Directed Graphs**
+Interactive Three.js visualization showing transaction networks in 3D space. Color-coded by risk level with zoom, pan, and node inspection.
+
+**2D Network Diagrams**
+High-performance D3.js layouts optimized for large graphs (1000+ nodes). Force-directed physics simulation with relationship highlighting.
+
+**Analytics Dashboard**
+- Risk distribution charts
+- Timeline analysis
+- Volume tracking
+- Pattern frequency metrics
+
+### 📄 Reporting
+
+**AI-Powered Summaries**
+Natural language investigation narratives generated by Groq Llama 3.1. Contextual explanations of findings in plain English.
+
+**Professional PDF Reports**
+Branded forensic reports with:
+- Executive summary
+- Risk assessment breakdown
+- Transaction timeline
+- Network visualization
+- Flag details and recommendations
+
+### 🏢 Enterprise Features
+
+**Multi-Tenant Architecture**
+- Organization-based data isolation
+- Team collaboration and sharing
+- Centralized billing and quotas
+
+**Role-Based Access Control**
+- Owner - Full administrative control
+- Admin - Manage members and settings
+- Analyst - Run analyses and create reports
+- Viewer - Read-only access
+
+**Usage Tracking & Billing**
+- API quota management
+- Stripe integration ready
+- Per-organization usage metrics
+- Subscription tier support
+
+**Audit & Compliance**
+- Complete activity logs
+- Data retention policies
+- Configurable retention periods
 
 ---
 
+## 🏗 Architecture
 
-## API Endpoints
+### System Design
+┌──────────────────┐ ┌───────────────────┐ ┌──────────────────┐ │ React Frontend │◄──────┤ FastAPI Backend │◄──────┤ PostgreSQL │ │ (Vercel) │ HTTPS │ (HuggingFace) │ SQL │ (Supabase) │ └──────────────────┘ └───────────────────┘ └──────────────────┘ │ ├──► Etherscan API (Ethereum + Polygon) ├──► BlockCypher API (Bitcoin) ├──► OpenRouter API (AI Summaries) └──► Stripe API (Billing)
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | /api/analyze | Run forensic analysis |
-| GET | /api/analyses | List analyses |
-| POST | /api/compare | Compare wallets |
-| GET | /api/reports/{id}/pdf | Download PDF |
 
-Docs: http://localhost:8000/docs
+
+### Technology Stack
+
+**Frontend**
+- React 19 with TypeScript
+- TanStack Router (file-based routing)
+- TanStack Query (server state)
+- Tailwind CSS 4 + shadcn/ui components
+- Three.js (3D visualization)
+- D3.js (2D graphs)
+- Recharts (analytics)
+
+**Backend**
+- FastAPI (Python 3.12)
+- SQLAlchemy 2.0 (ORM)
+- Pydantic (validation)
+- NetworkX (graph algorithms)
+- scikit-learn (ML models)
+- ReportLab (PDF generation)
+- APScheduler (background jobs)
+
+**Infrastructure**
+- Database: Supabase (PostgreSQL 14+)
+- Authentication: Supabase Auth (JWT tokens)
+- Frontend Hosting: Vercel (auto-deploy)
+- Backend Hosting: HuggingFace Spaces (Docker)
+- CI/CD: GitHub Actions
 
 ---
 
+## 🚀 Quick Start
 
-## License
+### Prerequisites
 
-MIT License - see [LICENSE](LICENSE)
+- Node.js 18+ and npm
+- Python 3.12+
+- Supabase account (free tier available)
+- API Keys (all have free tiers):
+  - [Etherscan](https://etherscan.io/apis) - 5 req/sec free
+  - [BlockCypher](https://www.blockcypher.com) - 200 req/hour free
+  - [OpenRouter](https://openrouter.ai) - Optional for AI summaries
 
----
+### Installation
 
-## Links
+**1. Clone Repository**
+```bash
+git clone https://github.com/sumit-prajapat/mkchain.git
+cd mkchain
+2. Backend Setup
 
-- Live: https://mkchain.vercel.app
-- API: https://mk1311-mk1311-mkchain-api.hf.space/docs
-- GitHub: https://github.com/sumit-prajapat/mkchain
+bash
 
-**Built with ❤️ by MKChain Team**
+cd backend
+pip install -r requirements.txt
+cp .env.example .env
+Edit 
+.env
+ with your credentials:
 
+env
+
+DATABASE_URL=postgresql://user:pass@host:5432/db
+SUPABASE_URL=https://xxx.supabase.co
+SUPABASE_ANON_KEY=eyJ...
+ETHERSCAN_API_KEY=your_key
+BLOCKCYPHER_TOKEN=your_token
+OPENROUTER_API_KEY=your_key
+DEMO_MODE=true
+3. Frontend Setup
+
+bash
+
+cd ../frontend
+npm install
+cp .env.example .env
+Edit 
+.env
+:
+
+env
+
+VITE_API_URL=http://localhost:8000
+VITE_SUPABASE_URL=https://xxx.supabase.co
+VITE_SUPABASE_ANON_KEY=eyJ...
+4. Database Setup
+
+Create the tables with Alembic (uses DATABASE_URL from backend/.env):
+
+bash
+
+cd backend
+alembic -c database/alembic.ini upgrade head
+
+If the app already created the tables in this database, run `alembic -c database/alembic.ini stamp 0001` instead, then `alembic -c database/alembic.ini check`. See backend/database/README.md.
+5. Start Development Servers
+
+Terminal 1 - Backend:
+
+bash
+
+cd backend
+uvicorn main:app --reload
+Terminal 2 - Frontend:
+
+bash
+
+cd frontend
+npm run dev
+6. Access Application
+
+Frontend: http://localhost:5173
+Backend API: http://localhost:8000/docs
+📡 API Reference
+Analysis Endpoints
+Method	Endpoint	Description
+POST	/api/analyze	Run forensic analysis on wallet address
+GET	/api/analyses	List all analyses (paginated, filtered by org)
+GET	/api/analyses/{id}	Get specific analysis with full graph data
+DELETE	/api/analyses/{id}	Delete analysis record
+Reporting Endpoints
+Method	Endpoint	Description
+GET	/api/reports/{id}/pdf	Download professional PDF report
+POST	/api/reports/{id}/ai-summary	Regenerate AI summary
+Comparison & OSINT
+Method	Endpoint	Description
+POST	/api/compare	Compare risk between two wallets
+GET	/api/darkweb/stats	Get OSINT database statistics
+Organization Management
+Method	Endpoint	Description
+POST	/api/organizations	Create new organization
+GET	/api/organizations/me	Get user's organizations
+POST	/api/organizations/{id}/invite	Invite team member
+GET	/api/organizations/{id}/members	List organization members
+Billing & Usage
+Method	Endpoint	Description
+GET	/api/billing/subscription	Get subscription status
+POST	/api/billing/subscribe	Create Stripe checkout session
+GET	/api/billing/usage	Get current usage metrics
+Interactive Documentation: Visit /docs for Swagger UI with request/response examples.
+
+📦 Deployment
+Production Setup
+Frontend (Vercel)
+
+bash
+
+cd frontend
+vercel --prod
+Configuration is automatic via GitHub integration.
+
+Backend (HuggingFace Spaces)
+
+Already deployed at: https://mk1311-mk1311-mkchain-api.hf.space
+
+Auto-deploys on push to main branch. Update environment variables in HuggingFace Space settings.
+
+Database (Supabase)
+
+Create project at supabase.com
+Create the tables with Alembic (see backend/database/README.md)
+Configure email templates for invitations
+Environment Variables
+Backend Production
+
+env
+
+DATABASE_URL=postgresql://...
+SUPABASE_URL=https://xxx.supabase.co
+SUPABASE_ANON_KEY=eyJ...
+SUPABASE_SERVICE_ROLE_KEY=eyJ...
+ETHERSCAN_API_KEY=xxx
+BLOCKCYPHER_TOKEN=xxx
+OPENROUTER_API_KEY=xxx
+DEMO_MODE=false
+BILLING_ENABLED=true
+FRONTEND_URL=https://mkchain.vercel.app
+Frontend Production
+
+env
+
+VITE_API_URL=https://mk1311-mk1311-mkchain-api.hf.space
+VITE_SUPABASE_URL=https://xxx.supabase.co
+VITE_SUPABASE_ANON_KEY=eyJ...
+VITE_STRIPE_PUBLISHABLE_KEY=pk_live_xxx
+🤝 Contributing
+We welcome contributions! See CONTRIBUTING.md [blocked] for guidelines.
+
+Development Workflow
+Fork the repository
+Create feature branch: git checkout -b feature/amazing-feature
+Make changes and add tests
+Run linters:
+Frontend: npm run lint
+Backend: black . && isort .
+Commit with conventional commits: feat:, fix:, docs:
+Push and create Pull Request
+Code Standards
+Frontend: ESLint + Prettier
+Backend: Black + isort + type hints
+Tests: Required for new features
+Documentation: Update README for API changes
+📄 License
+This project is licensed under the MIT License - see LICENSE [blocked] file.
+
+🔒 Disclaimer
+MKChain is an investigative tool for legitimate forensic and compliance purposes.
+
+Analysis results are investigative signals, not legal determinations
+Always verify findings with multiple sources before taking action
+Comply with local laws and regulations
+Do not use for harassment, doxxing, or illegal surveillance
+No warranty provided - use at your own risk
+This tool is not affiliated with any government or law enforcement agency.
+
+🔗 Links & Resources
+Live Application: https://mkchain.vercel.app
+API Documentation: https://mk1311-mk1311-mkchain-api.hf.space/docs
+GitHub Repository: https://github.com/sumit-prajapat/mkchain
+Issue Tracker: https://github.com/sumit-prajapat/mkchain/issues
+Discussions: https://github.com/sumit-prajapat/mkchain/discussions
+📞 Support
+Bug Reports: Open an issue
+Feature Requests: Start a discussion
+Security Issues: Contact maintainers privately
+Built with ❤️ by the MKChain Team
+
+Website • Documentation • GitHub

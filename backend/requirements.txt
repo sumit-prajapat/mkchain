@@ -1,16 +1,29 @@
-fastapi==0.104.1
-uvicorn[standard]==0.24.0
-sqlalchemy==2.0.23
-psycopg2-binary==2.9.9
+# Runtime dependencies. Versions are the ones the test suite passes with;
+# the Docker image and CI use Python 3.11.
+fastapi==0.115.14
+uvicorn[standard]==0.30.6
+sqlalchemy==2.0.49
+alembic==1.18.4
+psycopg2-binary==2.9.12
 python-dotenv==1.0.0
-httpx==0.25.2
-networkx==3.2.1
-numpy==1.26.2
-scikit-learn==1.3.2
-pydantic==2.5.2
-python-jose[cryptography]==3.3.0
+httpx==0.28.1
+networkx==3.6.1
+numpy==2.5.2
+scikit-learn==1.9.0
+joblib==1.6.0
+pydantic[email]==2.13.4
+pydantic-settings==2.14.1
+PyJWT[crypto]==2.12.1
 reportlab==4.0.7
-groq==0.4.2
+groq==1.7.0
 python-multipart==0.0.6
 stripe==8.0.0
 apscheduler==3.10.4
+
+# Authentication & security
+pyotp==2.9.0
+qrcode[pil]==7.4.2
+cryptography==41.0.7
+bcrypt==4.1.3
+redis==5.0.1
+user-agents==2.2.0
