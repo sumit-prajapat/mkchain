@@ -34,11 +34,12 @@ def test_middleware_is_registered():
     # Verify middleware functions are in the middleware stack
     middleware_names = [str(middleware) for middleware in app.user_middleware]
     
-    # Should have auth_middleware and usage_enforcer_middleware
+    # auth_middleware is always registered; usage enforcement only when billing is on
     assert any('auth_middleware' in name for name in middleware_names), \
         "auth_middleware should be registered"
-    assert any('usage_enforcer_middleware' in name for name in middleware_names), \
-        "usage_enforcer_middleware should be registered"
+    billing_enabled = os.getenv("BILLING_ENABLED", "false").lower() == "true"
+    assert any('usage_enforcer_middleware' in name for name in middleware_names) == billing_enabled, \
+        "usage_enforcer_middleware should be registered exactly when BILLING_ENABLED=true"
 
 
 def test_health_endpoint_bypasses_middleware():

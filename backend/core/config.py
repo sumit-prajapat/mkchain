@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     # Security
     rate_limit_requests_per_minute: int = 60
     rate_limit_window_seconds: int = 60
+    
+    # Authentication & Security
+    totp_encryption_key: str = ""  # Fernet encryption key for TOTP secrets
 
     @field_validator("debug", mode="before")
     @classmethod

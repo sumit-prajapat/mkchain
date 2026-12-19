@@ -82,7 +82,6 @@ class UsageEnforcerMiddleware:
     
     def __init__(self, app):
         self.app = app
-        logger.info("UsageEnforcerMiddleware initialized")
     
     async def __call__(
         self,
@@ -113,13 +112,19 @@ class UsageEnforcerMiddleware:
             return await call_next(request)
         
         # Extract org_id from request state (set by auth middleware)
-        org_id = getattr(request.state, "org_id", None)
+        org_id = getattr(request.state, "organization_id", None)
         
         # Skip enforcement if no org_id (unauthenticated requests handled by auth middleware)
         if not org_id:
             return await call_next(request)
+        try:
+            org_id = UUID(str(org_id))
+        except ValueError:
+            return await call_next(request)
         
-        # Get database session
+        # Run the checks, then call the route outside the try block so a route
+        # error is never caught here and the route never runs twice.
+        rate_limit_info = None
         db = SessionLocal()
         try:
             # Get organization's subscription and plan tier
@@ -218,32 +223,22 @@ class UsageEnforcerMiddleware:
             # Get rate limit info for headers
             rate_limit_info = await self._get_rate_limit_info(db, org_id, plan_tier)
             
-            # Process the request
-            response = await call_next(request)
-            
-            # Add rate limit headers to response
-            if rate_limit_info:
-                response.headers["X-RateLimit-Limit"] = str(rate_limit_info["limit"])
-                response.headers["X-RateLimit-Remaining"] = str(rate_limit_info["remaining"])
-                response.headers["X-RateLimit-Reset"] = str(rate_limit_info["reset"])
-            
-            # Increment usage after successful request (status code < 400)
-            if response.status_code < 400:
-                # Usage increment is handled by individual services
-                # Rate limit counter is already incremented in check_rate_limit
-                pass
-            
-            return response
-            
-        except (QuotaExceededError, FeatureAccessDeniedError, RateLimitExceededError):
-            # These are already handled above
-            raise
         except Exception as e:
             logger.error(f"Error in UsageEnforcerMiddleware: {e}", exc_info=True)
-            # Don't block requests on middleware errors
-            return await call_next(request)
+            # Don't block requests on middleware errors (fail open)
         finally:
             db.close()
+        
+        # Usage itself is incremented by the routes; the rate limit counter was
+        # already incremented in check_rate_limit.
+        response = await call_next(request)
+        
+        if rate_limit_info:
+            response.headers["X-RateLimit-Limit"] = str(rate_limit_info["limit"])
+            response.headers["X-RateLimit-Remaining"] = str(rate_limit_info["remaining"])
+            response.headers["X-RateLimit-Reset"] = str(rate_limit_info["reset"])
+        
+        return response
     
     async def check_analysis_quota(
         self,

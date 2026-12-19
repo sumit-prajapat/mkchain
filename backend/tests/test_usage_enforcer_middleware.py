@@ -19,7 +19,8 @@ class MockRequest:
         self.url = MagicMock()
         self.url.path = path
         self.state = MagicMock()
-        self.state.org_id = org_id
+        # The auth middleware sets organization_id (a string UUID)
+        self.state.organization_id = str(org_id) if org_id else None
 
 
 @pytest.mark.asyncio

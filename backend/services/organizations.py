@@ -218,7 +218,7 @@ class OrganizationService:
             role=role,
             token=token,
             invited_by=invited_by,
-            invited_at=datetime.utcnow(),
+            created_at=datetime.utcnow(),
             expires_at=datetime.utcnow() + timedelta(days=7)
         )
         
@@ -277,14 +277,13 @@ class OrganizationService:
             organization_id=invite.organization_id,
             user_id=user_id,
             role=invite.role,
-            invited_at=invite.invited_at,
+            invited_at=invite.created_at,
             joined_at=datetime.utcnow(),
             invited_by=invite.invited_by
         )
         
         # Mark invite as accepted
         invite.accepted_at = datetime.utcnow()
-        invite.accepted_by = user_id
         
         db.add(member)
         db.commit()
