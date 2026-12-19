@@ -28,6 +28,6 @@ Follow conventional commits:
 1. Update README if needed
 2. Add tests for new features
 3. Ensure all tests pass
-4. Get code review approval
+4. Get code review approval 
 5. Squash commits if requested
 
