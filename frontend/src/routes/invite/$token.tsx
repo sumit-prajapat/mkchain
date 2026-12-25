@@ -1,6 +1,8 @@
 ﻿import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { endpoints } from '@/lib/api';
+import type { InviteDetails } from '@/lib/types';
+import { useOrganization } from '@/contexts/OrganizationContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -13,27 +15,14 @@ export const Route = createFileRoute('/invite/$token')({
   component: InviteAcceptPage,
 });
 
-interface Invite {
-  id: string;
-  organization_id: string;
-  email: string;
-  role: string;
-  token: string;
-  invited_by: string;
-  invited_at: string;
-  expires_at: string;
-  accepted_at?: string;
-  organization?: {
-    name: string;
-    slug: string;
-    plan_tier: string;
-  };
-}
+type Invite = InviteDetails;
 
 function InviteAcceptPage() {
   const { token } = Route.useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { refreshOrganizations } = useOrganization();
 
   const { data: invite, isLoading, error } = useQuery<Invite>({
     queryKey: ['invite', token],
@@ -43,12 +32,15 @@ function InviteAcceptPage() {
 
   const acceptMutation = useMutation({
     mutationFn: () => endpoints.acceptInvite(token),
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success('Welcome to the team!');
-      // Redirect to organization after short delay
-      setTimeout(() => {
-        navigate({ to: '/' });
-      }, 1500);
+      // Switch to the organization just joined; cached data belongs to the previous one.
+      if (invite?.organization_id) {
+        localStorage.setItem('currentOrgId', invite.organization_id);
+      }
+      queryClient.clear();
+      await refreshOrganizations();
+      navigate({ to: '/' });
     },
     onError: (error: any) => {
       toast.error(error?.response?.data?.detail || 'Failed to accept invitation');

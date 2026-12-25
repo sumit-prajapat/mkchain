@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { apiErrorMessage, endpoints, streamUrl } from "@/lib/api";
+import { apiErrorMessage, endpoints, readAlertStream } from "@/lib/api";
 import { CHAINS, formatDate, validateAddress } from "@/lib/chain";
 import type { AlertItem, Chain } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -71,7 +71,7 @@ function Watchlist() {
         address: address.trim(),
         chain,
         ...(label.trim() ? { label: label.trim() } : {}),
-        ...(threshold ? { threshold: Number(threshold) } : {}),
+        ...(threshold ? { alert_threshold: Number(threshold) } : {}),
       }),
     onSuccess: () => {
       toast.success("Address added to watchlist");
@@ -94,8 +94,9 @@ function Watchlist() {
 
   const check = useMutation({
     mutationFn: (id: string) => endpoints.checkNow(id),
-    onSuccess: () => {
-      toast.success("Check queued — new activity will appear in the feed");
+    onSuccess: (data: { new_alerts?: number }) => {
+      const n = data?.new_alerts ?? 0;
+      toast.success(n ? `${n} new alert${n === 1 ? "" : "s"} — see the live feed` : "Checked — no new transactions");
       queryClient.invalidateQueries({ queryKey: ["watched"] });
       queryClient.invalidateQueries({ queryKey: ["alerts", "feed"] });
     },
@@ -116,7 +117,10 @@ function Watchlist() {
           <DialogContent className="glass sm:max-w-md">
             <DialogHeader>
               <DialogTitle>Watch an address</DialogTitle>
-              <DialogDescription>The monitor re-checks watched addresses and streams alerts as activity lands.</DialogDescription>
+              <DialogDescription>
+                Watched addresses are re-checked every few minutes. You get an alert for each new transaction, flagged when it
+                touches a mixer, a dark web entity, or an address you analysed at or above the risk threshold.
+              </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
               <div className="space-y-1.5">
@@ -197,7 +201,7 @@ function Watchlist() {
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-xs">{w.label || "—"}</td>
-                    <td className="px-3 py-2.5 font-data text-xs">{w.threshold ?? "—"}</td>
+                    <td className="px-3 py-2.5 font-data text-xs">{w.alert_threshold ?? "—"}</td>
                     <td className="px-3 py-2.5 font-data text-xs whitespace-nowrap text-muted-foreground">{formatDate(w.last_checked)}</td>
                     <td className="px-3 py-2.5">
                       {w.unread_count ? (
@@ -232,45 +236,44 @@ function LiveFeed() {
   const [filter, setFilter] = useState<"all" | "unread" | "read">("all");
   const [streamed, setStreamed] = useState<AlertItem[]>([]);
   const [connected, setConnected] = useState(false);
-  const esRef = useRef<EventSource | null>(null);
+  // Highest alert id already received, so a reconnect resumes without gaps.
+  const lastIdRef = useRef<number | undefined>(undefined);
 
   const feed = useQuery({ queryKey: ["alerts", "feed"], queryFn: endpoints.alertFeed });
 
   useEffect(() => {
+    const controller = new AbortController();
     let retry: ReturnType<typeof setTimeout> | undefined;
-    let closed = false;
 
-    function connect() {
-      if (closed) return;
-      const es = new EventSource(streamUrl);
-      esRef.current = es;
-      es.onopen = () => setConnected(true);
-      es.onmessage = (event) => {
-        try {
-          const parsed = JSON.parse(event.data) as AlertItem | AlertItem[];
-          const items = Array.isArray(parsed) ? parsed : [parsed];
-          if (items.length) setStreamed((prev) => [...items, ...prev].slice(0, 100));
-        } catch {
-          /* heartbeat or non-JSON frame */
-        }
-      };
-      es.onerror = () => {
-        setConnected(false);
-        es.close();
-        retry = setTimeout(connect, 5000);
-      };
+    async function connect() {
+      try {
+        await readAlertStream({
+          afterId: lastIdRef.current,
+          signal: controller.signal,
+          onOpen: () => setConnected(true),
+          onAlert: (alert) => {
+            const id = Number(alert.id);
+            if (Number.isFinite(id)) lastIdRef.current = Math.max(lastIdRef.current ?? 0, id);
+            setStreamed((prev) => [alert, ...prev.filter((a) => String(a.id) !== String(alert.id))].slice(0, 100));
+          },
+        });
+      } catch {
+        /* network error or server closed the stream: reconnect below */
+      }
+      if (controller.signal.aborted) return;
+      setConnected(false);
+      retry = setTimeout(connect, 5000);
     }
 
-    connect();
+    void connect();
     return () => {
-      closed = true;
+      controller.abort();
       if (retry) clearTimeout(retry);
-      esRef.current?.close();
     };
   }, []);
 
   const markRead = useMutation({
-    mutationFn: (alert: AlertItem) => endpoints.alertRead({ alert_id: String(alert.id), id: String(alert.id) }),
+    mutationFn: (alert: AlertItem) => endpoints.alertRead([alert.id]),
     onSuccess: (_d, alert) => {
       setStreamed((prev) => prev.map((a) => (a.id === alert.id ? { ...a, is_read: true } : a)));
       queryClient.invalidateQueries({ queryKey: ["alerts", "feed"] });
@@ -323,7 +326,7 @@ function LiveFeed() {
         ) : alerts.length === 0 ? (
           <EmptyState
             title={filter === "all" ? "No alerts yet" : `No ${filter} alerts`}
-            description="Alerts appear here as watched addresses transact. The stream pushes updates roughly every 30 seconds."
+            description="Alerts appear here as watched addresses transact. Watched addresses are checked every few minutes; new alerts show up here within seconds."
             icon={<BellRing className="h-5 w-5" />}
           />
         ) : (

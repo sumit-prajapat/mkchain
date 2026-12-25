@@ -1,11 +1,11 @@
-@import "tailwindcss" source(none);
+﻿@import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
 /*
- * MKChain — light-first enterprise design system.
+ * MKChain â€” light-first enterprise design system.
  * Calm neutrals, restrained teal action colour, semantic risk palette.
  * Never hardcode colours in components; use these tokens.
  */
@@ -105,43 +105,48 @@
   --shadow-lift: 0 8px 24px -12px rgb(16 24 40 / 25%);
 }
 
+
 .dark {
   color-scheme: dark;
 
-  --background: #0f1113;
-  --surface: #17191d;
-  --muted-surface: #1b1e23;
-  --card: #1a1d21;
-  --card-foreground: #e9ebee;
-  --popover: #1a1d21;
-  --popover-foreground: #e9ebee;
-  --foreground: #e9ebee;
-  --muted: #23262b;
-  --muted-foreground: #9aa1ac;
+  /* Enterprise Dark Theme - Netflix/Stripe inspired */
+  --background: #0a0e14;          /* Deep navy, not pure black */
+  --surface: #141922;             /* Elevated surfaces */
+  --muted-surface: #1a2030;       /* Hover states */
+  --card: #141922;                /* Card background */
+  --card-foreground: #e2e8f0;     /* Bright white text */
+  --popover: #141922;
+  --popover-foreground: #e2e8f0;
+  --foreground: #e2e8f0;          /* Primary text */
+  --muted: #1a2030;
+  --muted-foreground: #94a3b8;    /* Secondary text */
 
-  --accent-teal: #2dd4bf;
-  --accent-violet: #a5a0f0;
-  --success: #4ade80;
-  --warning: #fbbf24;
-  --danger: #f87171;
-  --critical: #ef4444;
+  /* Accent colors - More vibrant for dark bg */
+  --accent-teal: #00d9ff;         /* Bright cyan */
+  --accent-violet: #a78bfa;       /* Bright purple */
+  --success: #10b981;             /* Emerald */
+  --warning: #f59e0b;             /* Amber */
+  --danger: #ef4444;              /* Red */
+  --critical: #dc2626;            /* Dark red */
 
-  --primary: #2dd4bf;
-  --primary-foreground: #0f1113;
-  --on-accent: #0f1113;
-  --secondary: #23262b;
-  --secondary-foreground: #e9ebee;
-  --accent: #23262b;
-  --accent-foreground: #e9ebee;
+  --primary: #00d9ff;
+  --primary-foreground: #0a0e14;
+  --on-accent: #0a0e14;
+  --secondary: #1a2030;
+  --secondary-foreground: #e2e8f0;
+  --accent: #1a2030;
+  --accent-foreground: #e2e8f0;
 
-  --border: #2c3037;
-  --input: #2c3037;
-  --ring: #2dd4bf;
+  --border: #27303f;              /* Subtle borders */
+  --input: #27303f;
+  --ring: #00d9ff;
 
-  --gradient-brand: linear-gradient(100deg, #0d9488, #0e7490);
-  --gradient-primary: linear-gradient(120deg, #0d9488, #115e59);
-  --shadow-panel: 0 1px 2px rgb(0 0 0 / 40%);
-  --shadow-lift: 0 8px 24px -12px rgb(0 0 0 / 60%);
+  /* Enterprise gradients */
+  --gradient-brand: linear-gradient(135deg, #00d9ff, #7c3aed);
+  --gradient-primary: linear-gradient(135deg, #4facfe, #00f2fe);
+  --gradient-premium: linear-gradient(135deg, #f093fb, #f5576c);
+  --shadow-panel: 0 4px 24px rgb(0 0 0 / 40%);
+  --shadow-lift: 0 12px 40px -12px rgb(0 0 0 / 60%);
 }
 
 @layer base {
@@ -223,4 +228,605 @@
 
 @utility pulse-dot {
   animation: mk-pulse-dot 1.8s ease-in-out infinite;
+}
+
+
+/* ========================================================================
+   PREMIUM BACKGROUND TREATMENTS
+   Optimized for readability, performance, and enterprise aesthetic
+   ======================================================================== */
+
+@keyframes bg-drift {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 100% 100%;
+  }
+}
+
+/* 1. Hero Background - Dynamic network with subtle drift */
+.bg-hero {
+  position: relative;
+}
+
+.bg-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/images/bg/hero.jpg');
+  background-size: cover;
+  background-position: center;
+  opacity: 0.25;
+  mix-blend-mode: luminosity;
+  z-index: 0;
+  animation: bg-drift 20s linear infinite;
+}
+
+.bg-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #f7f8fa 0%, transparent 30%, transparent 70%, #f7f8fa 100%);
+  z-index: 1;
+}
+
+.dark .bg-hero::before {
+  opacity: 0.30;
+}
+
+.dark .bg-hero::after {
+  background: linear-gradient(180deg, #0f1113 0%, transparent 30%, transparent 70%, #0f1113 100%);
+}
+
+/* 2. Auth Split-Screen - Full opacity with teal gradient overlay */
+.bg-auth-split {
+  position: relative;
+  background-image: url('/images/bg/auth.jpg');
+  background-size: cover;
+  background-position: center;
+}
+
+.bg-auth-split::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(15,118,110,0.85), rgba(15,118,110,0.4));
+  z-index: 1;
+}
+
+.dark .bg-auth-split::after {
+  background: linear-gradient(135deg, rgba(45,212,191,0.75), rgba(45,212,191,0.3));
+}
+
+/* 3. OSINT Header Banner - Circuit board threat database vibe */
+.bg-osint-header {
+  position: relative;
+}
+
+.bg-osint-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/images/bg/osint.jpg');
+  background-size: cover;
+  background-position: center;
+  opacity: 0.15;
+  mix-blend-mode: luminosity;
+  z-index: 0;
+}
+
+.bg-osint-header::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(17, 25, 40, 0.92), rgba(17, 25, 40, 0.85));
+  z-index: 1;
+}
+
+.dark .bg-osint-header::before {
+  opacity: 0.20;
+}
+
+.dark .bg-osint-header::after {
+  background: linear-gradient(180deg, rgba(15, 17, 19, 0.95), rgba(15, 17, 19, 0.88));
+}
+
+/* 4. Premium Billing Card - Subtle premium tier differentiation */
+.bg-premium-card {
+  position: relative;
+}
+
+.bg-premium-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/images/bg/premium.jpg');
+  background-size: cover;
+  background-position: center;
+  opacity: 0.08;
+  mix-blend-mode: luminosity;
+  filter: sepia(0.15) hue-rotate(160deg) saturate(1.2);
+  z-index: 0;
+  border-radius: var(--radius-lg);
+}
+
+.dark .bg-premium-card::before {
+  opacity: 0.25;
+}
+
+/* 5. Empty States - Circular masked subtle texture */
+.bg-empty-state {
+  position: relative;
+}
+
+.bg-empty-state::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 280px;
+  height: 280px;
+  transform: translate(-50%, -50%);
+  background-image: url('/images/bg/subtle.jpg');
+  background-size: cover;
+  background-position: center;
+  opacity: 0.06;
+  mix-blend-mode: luminosity;
+  z-index: 0;
+  border-radius: 50%;
+  mask-image: radial-gradient(circle, black 40%, transparent 70%);
+  -webkit-mask-image: radial-gradient(circle, black 40%, transparent 70%);
+}
+
+.dark .bg-empty-state::before {
+  opacity: 0.08;
+}
+
+/* 6. AI Analyst Note Card - Faint neural network texture */
+.bg-ai-note {
+  position: relative;
+}
+
+.bg-ai-note::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/images/bg/subtle.jpg');
+  background-size: cover;
+  background-position: center;
+  opacity: 0.05;
+  mix-blend-mode: luminosity;
+  z-index: 0;
+  border-radius: var(--radius-lg);
+}
+
+.dark .bg-ai-note::before {
+  opacity: 0.08;
+}
+
+/* Content layers - ensure text stays above backgrounds */
+.bg-content {
+  position: relative;
+  z-index: 2;
+}
+
+
+
+/* ========================================================================
+   ENTERPRISE COMPONENT LIBRARY
+   Professional UI patterns for blockchain forensics
+   ======================================================================== */
+
+/* Enterprise Card Styles */
+.card-enterprise {
+  background: var(--color-card);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.card-enterprise:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px -12px rgba(0, 217, 255, 0.25);
+  border-color: rgba(0, 217, 255, 0.3);
+}
+
+/* Gradient Card (for premium features) */
+.card-gradient {
+  background: linear-gradient(135deg, rgba(0, 217, 255, 0.1), rgba(124, 58, 237, 0.1));
+  border: 1px solid rgba(0, 217, 255, 0.2);
+  border-radius: 12px;
+  padding: 24px;
+  position: relative;
+  overflow: hidden;
+}
+
+.card-gradient::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 217, 255, 0.5), transparent);
+}
+
+/* Enterprise Button Styles */
+.btn-enterprise-primary {
+  background: linear-gradient(135deg, #00d9ff, #00a3cc);
+  color: #0a0e14;
+  font-weight: 600;
+  padding: 12px 32px;
+  border-radius: 8px;
+  border: none;
+  box-shadow: 0 4px 16px rgba(0, 217, 255, 0.3);
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.btn-enterprise-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 217, 255, 0.4);
+}
+
+.btn-enterprise-secondary {
+  background: transparent;
+  color: var(--color-primary);
+  font-weight: 600;
+  padding: 12px 32px;
+  border-radius: 8px;
+  border: 2px solid var(--color-primary);
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.btn-enterprise-secondary:hover {
+  background: rgba(0, 217, 255, 0.1);
+  border-color: #00f2fe;
+}
+
+/* Hero Gradient Background */
+.hero-enterprise {
+  background: linear-gradient(135deg, #0a0e14 0%, #1a2030 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-enterprise::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: 
+    radial-gradient(circle at 20% 50%, rgba(0, 217, 255, 0.1), transparent 50%),
+    radial-gradient(circle at 80% 50%, rgba(124, 58, 237, 0.1), transparent 50%);
+  pointer-events: none;
+}
+
+/* Feature Icon Container */
+.feature-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(0, 217, 255, 0.15), rgba(124, 58, 237, 0.15));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  color: var(--color-primary);
+  margin-bottom: 16px;
+}
+
+/* Stats Card */
+.stat-card {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 20px;
+  text-align: center;
+}
+
+.stat-value {
+  font-size: 36px;
+  font-weight: 700;
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+}
+
+.stat-label {
+  font-size: 14px;
+  color: var(--color-muted-foreground);
+  margin-top: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Risk Badge - Enhanced */
+.risk-badge-critical {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: white;
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+}
+
+.risk-badge-high {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: white;
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+}
+
+.risk-badge-medium {
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  color: white;
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.risk-badge-low {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: white;
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Section Header */
+.section-header {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted-foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 16px;
+}
+
+/* Glow Effect */
+.glow-primary {
+  box-shadow: 0 0 20px rgba(0, 217, 255, 0.3);
+}
+
+.glow-success {
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+}
+
+.glow-danger {
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
+}
+
+/* Animated Gradient Border */
+@keyframes gradient-rotate {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.border-gradient-animated {
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  position: relative;
+}
+
+.border-gradient-animated::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #00d9ff, #7c3aed, #00d9ff);
+  background-size: 200% 100%;
+  animation: gradient-rotate 3s linear infinite;
+  z-index: -1;
+}
+
+/* Typography Scale */
+.text-display {
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.text-heading-1 {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.text-heading-2 {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.text-heading-3 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* Spacing Scale Utilities */
+.space-section {
+  padding-top: 64px;
+  padding-bottom: 64px;
+}
+
+.space-section-lg {
+  padding-top: 96px;
+  padding-bottom: 96px;
+}
+
+/* Glass Morphism */
+.glass-card {
+  background: rgba(20, 25, 34, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+}
+
+/* ========================================================================
+   ENHANCED BACKGROUND TREATMENTS - MORE VISIBLE, STRATEGIC PLACEMENT
+   Using all 5 images across landing page sections
+   ======================================================================== */
+
+/* 1. HERO - Blue network (hero.jpg) - Much more visible */
+.bg-hero-visible {
+  position: relative;
+  background: linear-gradient(135deg, #0a0e14 0%, #1a2030 100%);
+}
+
+.bg-hero-visible::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/images/bg/hero.jpg');
+  background-size: cover;
+  background-position: center;
+  opacity: 0.35; /* Increased from 0.25 */
+  mix-blend-mode: screen; /* Changed for better visibility */
+  z-index: 0;
+  animation: bg-drift 20s linear infinite;
+}
+
+.bg-hero-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 0%, rgba(10, 14, 20, 0.7) 100%);
+  z-index: 1;
+}
+
+/* 2. FEATURES SECTION - Blockchain links (osint.jpg) */
+.bg-features {
+  position: relative;
+  background: #0f1419;
+}
+
+.bg-features::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/images/bg/osint.jpg');
+  background-size: cover;
+  background-position: center;
+  opacity: 0.20;
+  mix-blend-mode: luminosity;
+  z-index: 0;
+}
+
+.bg-features::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 14, 20, 0.85) 0%, rgba(10, 14, 20, 0.9) 100%);
+  z-index: 1;
+}
+
+/* 3. DEMO SECTION - Ethereum in space (premium.jpg) */
+.bg-demo {
+  position: relative;
+  background: #0a0e14;
+}
+
+.bg-demo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/images/bg/premium.jpg');
+  background-size: cover;
+  background-position: center;
+  opacity: 0.30;
+  mix-blend-mode: screen;
+  z-index: 0;
+}
+
+.bg-demo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at top, transparent 0%, rgba(10, 14, 20, 0.8) 60%);
+  z-index: 1;
+}
+
+/* 4. PRICING SECTION - Gold coins (auth.jpg) */
+.bg-pricing {
+  position: relative;
+  background: #141922;
+}
+
+.bg-pricing::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/images/bg/auth.jpg');
+  background-size: cover;
+  background-position: center;
+  opacity: 0.15;
+  mix-blend-mode: overlay;
+  filter: hue-rotate(180deg) saturate(0.8);
+  z-index: 0;
+}
+
+.bg-pricing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(0, 217, 255, 0.03) 0%, rgba(124, 58, 237, 0.05) 100%);
+  z-index: 1;
+}
+
+/* 5. CTA SECTION - Simple logo (subtle.jpg) */
+.bg-cta {
+  position: relative;
+  background: #0a0e14;
+  border-top: 1px solid rgba(0, 217, 255, 0.2);
+  border-bottom: 1px solid rgba(0, 217, 255, 0.2);
+}
+
+.bg-cta::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url('/images/bg/subtle.jpg');
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0.08;
+  mix-blend-mode: screen;
+  z-index: 0;
+}
+
+/* Content always on top */
+.bg-layer-content {
+  position: relative;
+  z-index: 2;
 }

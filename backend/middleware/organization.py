@@ -1,4 +1,4 @@
-﻿"""
+"""
 Organization Context Middleware
 Provides organization context and permission checking for routes
 """
@@ -11,9 +11,18 @@ from middleware.auth_helper import get_current_user_id
 from models_organization import Organization, OrganizationMember
 
 
-def get_db(request: Request) -> Session:
-    """Get database session from request state"""
-    return request.state.db
+# Per-request session, closed after the response. Re-exported so routes that import
+# get_db from here share the same dependency (and overrides) as the rest of the app.
+from database import get_db  # noqa: E402,F401
+
+
+def _context_org_id(request: Request) -> Optional[uuid.UUID]:
+    """Organization for this request: from get_current_organization, else from auth."""
+    org_id = getattr(request.state, 'org_id', None)
+    if org_id:
+        return org_id
+    org_id = getattr(request.state, 'organization_id', None)
+    return uuid.UUID(str(org_id)) if org_id else None
 
 
 async def get_current_organization(
@@ -99,8 +108,7 @@ def require_role(allowed_roles: List[str]):
         user_id: str = Depends(get_current_user_id),
         db: Session = Depends(get_db)
     ):
-        # Get organization from request state
-        org_id = getattr(request.state, 'org_id', None)
+        org_id = _context_org_id(request)
         
         if not org_id:
             raise HTTPException(
@@ -126,7 +134,8 @@ def require_role(allowed_roles: List[str]):
                 detail=f"This action requires one of these roles: {', '.join(allowed_roles)}"
             )
         
-        # Store member info in request state
+        # Store member info in request state (routes read org_id after this check)
+        request.state.org_id = org_id
         request.state.member = member
         request.state.user_role = member.role
         
@@ -180,7 +189,7 @@ async def get_user_role(
     Returns:
         Role string or None if not a member
     """
-    org_id = getattr(request.state, 'org_id', None)
+    org_id = _context_org_id(request)
     
     if not org_id:
         return None

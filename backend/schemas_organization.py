@@ -1,8 +1,9 @@
-﻿"""
+"""
 Pydantic Schemas for Organizations
 """
 from pydantic import BaseModel, EmailStr, validator
 from typing import Optional, List
+from uuid import UUID
 from datetime import datetime
 import re
 
@@ -34,11 +35,11 @@ class OrganizationUpdate(BaseModel):
 
 class Organization(OrganizationBase):
     """Schema for organization response"""
-    id: str
+    id: UUID
     plan_tier: str
     created_at: datetime
     updated_at: datetime
-    owner_id: str
+    owner_id: UUID
     
     class Config:
         orm_mode = True
@@ -78,12 +79,12 @@ class OrganizationMemberUpdate(BaseModel):
 
 class OrganizationMember(OrganizationMemberBase):
     """Schema for member response"""
-    id: str
-    organization_id: str
-    user_id: str
+    id: UUID
+    organization_id: UUID
+    user_id: UUID
     invited_at: datetime
     joined_at: Optional[datetime] = None
-    invited_by: Optional[str] = None
+    invited_by: Optional[UUID] = None
     
     class Config:
         orm_mode = True
@@ -108,12 +109,12 @@ class OrganizationInviteCreate(BaseModel):
 
 class OrganizationInvite(BaseModel):
     """Schema for invite response"""
-    id: str
-    organization_id: str
+    id: UUID
+    organization_id: UUID
     email: str
     role: str
     token: str
-    invited_by: str
+    invited_by: UUID
     expires_at: datetime
     accepted_at: Optional[datetime] = None
     created_at: datetime
@@ -197,3 +198,28 @@ class MemberResponse(OrganizationMember):
 class InviteResponse(OrganizationInvite):
     """Invite response schema"""
     pass
+
+
+class InviteOrganizationSummary(BaseModel):
+    """What an invitee sees about the organization before joining"""
+    id: UUID
+    name: str
+    slug: str
+    plan_tier: Optional[str] = None
+
+    class Config:
+        orm_mode = True
+
+
+class InvitePublicResponse(BaseModel):
+    """Invite looked up by token (public: no token or inviter id)"""
+    organization_id: UUID
+    organization: Optional[InviteOrganizationSummary] = None
+    email: str
+    role: str
+    expires_at: datetime
+    accepted_at: Optional[datetime] = None
+    created_at: datetime
+
+    class Config:
+        orm_mode = True

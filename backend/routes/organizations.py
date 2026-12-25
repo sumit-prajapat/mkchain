@@ -18,6 +18,7 @@ from schemas_organization import (
     MemberInvite,
     MemberRoleUpdate,
     InviteResponse,
+    InvitePublicResponse,
     InviteAccept,
 )
 
@@ -359,7 +360,7 @@ async def remove_member(
 # Invitation Management
 # ============================================================================
 
-@router.get("/invites/{token}", response_model=InviteResponse)
+@router.get("/invites/{token}", response_model=InvitePublicResponse)
 async def get_invite(
     token: str,
     db: Session = Depends(get_db)

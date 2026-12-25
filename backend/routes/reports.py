@@ -129,7 +129,7 @@ async def download_pdf(analysis_id: int, request: Request, db: Session = Depends
     org_id = request.state.organization_id
     
     if not org_id:
-        raise HTTPException(status_code=401, detail="Missing organization context")
+        raise HTTPException(status_code=403, detail="No organization selected. Create or join an organization first.")
     
     # Track API call usage (non-blocking)
     try:
@@ -176,7 +176,7 @@ async def regenerate_summary(analysis_id: int, request: Request, db: Session = D
     org_id = request.state.organization_id
     
     if not org_id:
-        raise HTTPException(status_code=401, detail="Missing organization context")
+        raise HTTPException(status_code=403, detail="No organization selected. Create or join an organization first.")
     
     # Track API call usage (non-blocking)
     try:

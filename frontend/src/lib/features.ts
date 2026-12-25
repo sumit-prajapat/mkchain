@@ -42,15 +42,19 @@ export type FeatureName =
 /**
  * Check if a plan tier includes access to a specific feature
  */
-export function hasFeatureAccess(planTier: PlanTier, feature: FeatureName): boolean {
-  const planFeatures = PLAN_FEATURES[planTier].features;
+export function hasFeatureAccess(planTier: string, feature: FeatureName): boolean {
+  const normalized = (planTier || 'free').toLowerCase();
+  if (normalized === 'enterprise') return true;
   
-  // Enterprise has access to all features
-  if (planFeatures.includes('*')) {
+  const tierKey = normalized === 'starter' ? 'free' : normalized === 'professional' ? 'pro' : normalized;
+  const config = (PLAN_FEATURES as Record<string, { features: readonly string[] }>)[tierKey];
+  if (!config) return false;
+  
+  if (config.features.includes('*')) {
     return true;
   }
   
-  return planFeatures.includes(feature);
+  return config.features.includes(feature);
 }
 
 /**
@@ -65,7 +69,8 @@ export function getRequiredPlan(feature: FeatureName): PlanTier {
 /**
  * Format plan name for display
  */
-export function formatPlanName(planTier: PlanTier): string {
+export function formatPlanName(planTier?: string): string {
+  if (!planTier) return 'Free';
   return planTier.charAt(0).toUpperCase() + planTier.slice(1);
 }
 

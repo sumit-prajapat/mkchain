@@ -40,7 +40,7 @@ function LoginPage() {
       return;
     }
     const dest = search.redirect;
-    navigate({ to: dest && dest.startsWith("/") ? dest : "/analyze", search: {}, replace: true });
+    navigate({ to: dest && dest.startsWith("/") ? dest : "/dashboard", search: {}, replace: true });
   }
 
   return (

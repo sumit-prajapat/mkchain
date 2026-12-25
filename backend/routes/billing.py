@@ -1160,7 +1160,7 @@ async def get_current_usage(
     """
     # Require authentication
     user_id = get_current_user_id(request)
-    await require_role(["owner", "admin", "member"])(request, user_id, db)
+    await require_role(["owner", "admin", "analyst", "viewer"])(request, user_id, db)
     
     # Extract org_id from request.state (set by auth/organization middleware)
     org_id = getattr(request.state, 'org_id', None)
@@ -1258,7 +1258,7 @@ async def get_usage_history(
     """
     # Require authentication
     user_id = get_current_user_id(request)
-    await require_role(["owner", "admin", "member"])(request, user_id, db)
+    await require_role(["owner", "admin", "analyst", "viewer"])(request, user_id, db)
     
     # Extract org_id from request.state
     org_id = getattr(request.state, 'org_id', None)
@@ -1419,7 +1419,7 @@ async def get_quota_status(
     """
     # Require authentication
     user_id = get_current_user_id(request)
-    await require_role(["owner", "admin", "member"])(request, user_id, db)
+    await require_role(["owner", "admin", "analyst", "viewer"])(request, user_id, db)
     
     # Extract org_id from request.state
     org_id = getattr(request.state, 'org_id', None)

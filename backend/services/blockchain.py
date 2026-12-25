@@ -1,22 +1,27 @@
 ﻿"""
 MKChain — Blockchain Data Fetcher
-Fetches transaction data from Etherscan (ETH+Polygon) and BlockCypher (BTC)
-Enhanced with better error handling, logging, and demo data fallback
+Fetches transaction data from Etherscan (ETH + Polygon) and BlockCypher (BTC).
+
+Upstream failures raise BlockchainAPIError. Callers must never treat a failed
+fetch as an empty history: a wallet that could not be fetched is unknown, not
+clean. No transaction data is ever generated locally.
 """
 
-import os
-import httpx
 import asyncio
-from typing import Optional
-from dotenv import load_dotenv
 import logging
+import os
+import re
+from datetime import datetime
+from typing import Optional
+
+import httpx
+from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
 load_dotenv()
 
 ETHERSCAN_KEY   = os.getenv("ETHERSCAN_API_KEY", "")
 BLOCKCYPHER_KEY = os.getenv("BLOCKCYPHER_TOKEN", "")
-DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() == "true"
 
 # Chain configs
 CHAIN_CONFIG = {
@@ -25,7 +30,10 @@ CHAIN_CONFIG = {
     "btc":     {"chainid": None,"base": "https://api.blockcypher.com/v1/btc/main", "symbol": "BTC", "decimals": 1e8},
 }
 
-# Known mixer/tumbler/bridge addresses (public list)
+# Rate-limited calls are retried after these delays (seconds) before giving up.
+RATE_LIMIT_RETRY_DELAYS = (1.0, 2.0)
+
+# Known mixer/tumbler/bridge addresses (public list), stored normalized
 KNOWN_MIXERS = {
     # Ethereum Tornado Cash contracts
     "0x722122df12d4e14e13ac3b6895a86e84145b6967",
@@ -59,7 +67,7 @@ KNOWN_EXCHANGES = {
     "0x503828976d22510aad0201ac7ec88293211d23da",  # Coinbase 3
 }
 
-# Demo wallet addresses with known activity for testing
+# Real wallet addresses with known activity, useful for manual testing
 DEMO_WALLETS = {
     "eth": [
         "0x28c6c06298d514db089934071355e5743bf21d60",  # Binance hot wallet (lots of activity)
@@ -72,43 +80,77 @@ DEMO_WALLETS = {
     ]
 }
 
+_ADDRESS_PATTERNS = {
+    "eth":     re.compile(r"^0x[a-f0-9]{40}$"),
+    "polygon": re.compile(r"^0x[a-f0-9]{40}$"),
+    # Base58 legacy/P2SH (case-sensitive) or lowercase bech32/bech32m
+    "btc":     re.compile(r"^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$|^bc1[a-z0-9]{39,59}$"),
+}
 
-def generate_demo_transactions(address: str, chain: str, count: int = 20) -> list:
-    """Generate realistic demo transaction data when API fails or returns empty."""
-    import random
-    import time
-    
-    logger.info(f"Generating {count} demo transactions for {address} on {chain}")
-    
-    txns = []
-    current_time = int(time.time())
-    cfg = CHAIN_CONFIG[chain]
-    
-    # Known addresses to interact with
-    counterparties = [
-        "0xa910f92acdaf488fa6ef02174fb86208ad7722ba",  # Coinbase
-        "0x28c6c06298d514db089934071355e5743bf21d60",  # Binance
-        "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb",   # Random wallet 1
-        "0x123d35Cc6634C0532925a3b844Bc9e7595f0bEb",   # Random wallet 2
-        "0x722122df12d4e14e13ac3b6895a86e84145b6967",  # Tornado Cash (mixer)
-    ]
-    
-    for i in range(count):
-        is_outgoing = random.choice([True, False])
-        counterparty = random.choice(counterparties)
-        
-        tx = {
-            "hash": f"0x{''.join(random.choices('0123456789abcdef', k=64))}",
-            "from": address if is_outgoing else counterparty,
-            "to": counterparty if is_outgoing else address,
-            "value": round(random.uniform(0.01, 10.0), 6),
-            "timestamp": str(current_time - (i * random.randint(3600, 86400))),
-            "chain": chain,
-            "is_error": False,
-        }
-        txns.append(tx)
-    
-    return txns
+
+class BlockchainAPIError(Exception):
+    """An upstream explorer call failed; the wallet's history is unknown."""
+
+    def __init__(self, message: str, *, chain: str, address: str = "", rate_limited: bool = False):
+        super().__init__(message)
+        self.chain = chain
+        self.address = address
+        self.rate_limited = rate_limited
+
+
+class _RetryableError(Exception):
+    """Internal: rate-limited response that may succeed on retry."""
+
+
+def normalize_address(address: str, chain: str) -> str:
+    """
+    Canonical form used for lookups, storage and graph node ids.
+
+    EVM addresses are case-insensitive (lowercased). Bitcoin base58 addresses
+    are case-sensitive and kept as-is; bech32 addresses are lowercased.
+    """
+    address = (address or "").strip()
+    if chain == "btc":
+        return address.lower() if address.lower().startswith("bc1") else address
+    return address.lower()
+
+
+def validate_address(address: str, chain: str) -> bool:
+    pattern = _ADDRESS_PATTERNS.get(chain)
+    return bool(pattern and pattern.match(normalize_address(address, chain)))
+
+
+async def _with_rate_limit_retry(call, *, chain: str, address: str):
+    """Run call(); retry rate-limited attempts, then raise BlockchainAPIError."""
+    for attempt, delay in enumerate((*RATE_LIMIT_RETRY_DELAYS, None)):
+        try:
+            return await call()
+        except _RetryableError as exc:
+            if delay is None:
+                raise BlockchainAPIError(
+                    f"{chain.upper()} explorer rate limit reached: {exc}",
+                    chain=chain, address=address, rate_limited=True,
+                ) from exc
+            logger.warning(f"Rate limited fetching {chain} {address}; retry {attempt + 1} in {delay}s")
+            await asyncio.sleep(delay)
+        except httpx.TimeoutException as exc:
+            raise BlockchainAPIError(
+                f"{chain.upper()} explorer timed out", chain=chain, address=address,
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise BlockchainAPIError(
+                f"{chain.upper()} explorer unreachable: {exc}", chain=chain, address=address,
+            ) from exc
+
+
+def _json_or_error(resp: httpx.Response, chain: str, address: str) -> dict:
+    try:
+        return resp.json()
+    except ValueError as exc:
+        raise BlockchainAPIError(
+            f"{chain.upper()} explorer returned an unreadable response (HTTP {resp.status_code})",
+            chain=chain, address=address,
+        ) from exc
 
 
 async def fetch_eth_transactions(address: str, chain: str = "eth", limit: int = 100) -> list:
@@ -126,106 +168,147 @@ async def fetch_eth_transactions(address: str, chain: str = "eth", limit: int = 
         "sort":      "desc",
         "apikey":    ETHERSCAN_KEY,
     }
-    
-    try:
+
+    async def call():
         async with httpx.AsyncClient(timeout=30) as client:
             logger.info(f"Fetching {chain} transactions for {address}")
             resp = await client.get(cfg["base"], params=params)
-            data = resp.json()
-            
-            logger.info(f"Etherscan API response: status={data.get('status')}, message={data.get('message')}")
+        if resp.status_code == 429:
+            raise _RetryableError("HTTP 429")
+        if resp.status_code != 200:
+            raise BlockchainAPIError(
+                f"{chain.upper()} explorer returned HTTP {resp.status_code}", chain=chain, address=address,
+            )
+        data = _json_or_error(resp, chain, address)
+        if data.get("status") == "1":
+            return data.get("result") or []
 
-        if data.get("status") != "1":
-            error_msg = data.get("message", "Unknown error")
-            logger.warning(f"Etherscan API error: {error_msg}")
-            
-            # If in demo mode or API error, return demo data
-            if DEMO_MODE or "rate limit" in error_msg.lower():
-                logger.info("Returning demo transaction data")
-                return generate_demo_transactions(address, chain, min(limit, 20))
+        message = str(data.get("message", ""))
+        result = data.get("result")
+        if message.lower().startswith("no transactions found"):
             return []
+        detail = result if isinstance(result, str) and result else message or "unknown error"
+        if "rate limit" in detail.lower():
+            raise _RetryableError(detail)
+        raise BlockchainAPIError(f"Etherscan error: {detail}", chain=chain, address=address)
 
-        txns = []
-        results = data.get("result", [])
-        logger.info(f"Found {len(results)} transactions for {address}")
-        
-        if len(results) == 0:
-            logger.warning(f"No transactions found for {address} on {chain}")
-            # Offer demo data if address has no activity
-            if DEMO_MODE:
-                return generate_demo_transactions(address, chain, 15)
-        
-        for tx in results:
-            txns.append({
-                "hash":       tx["hash"],
-                "from":       tx["from"].lower(),
-                "to":         (tx.get("to") or "").lower(),
-                "value":      int(tx["value"]) / cfg["decimals"],
-                "timestamp":  tx["timeStamp"],
-                "chain":      chain,
-                "is_error":   tx.get("isError") == "1",
-            })
-        return txns
-        
-    except httpx.TimeoutException:
-        logger.error(f"Timeout fetching transactions for {address}")
-        if DEMO_MODE:
-            return generate_demo_transactions(address, chain, 15)
-        raise
-    except Exception as e:
-        logger.error(f"Error fetching transactions for {address}: {str(e)}")
-        if DEMO_MODE:
-            return generate_demo_transactions(address, chain, 15)
-        raise
+    results = await _with_rate_limit_retry(call, chain=chain, address=address)
+    logger.info(f"Found {len(results)} transactions for {address}")
+
+    return [
+        {
+            "hash":       tx["hash"],
+            "from":       (tx.get("from") or "").lower(),
+            "to":         (tx.get("to") or "").lower(),  # empty for contract creation
+            "value":      int(tx["value"]) / cfg["decimals"],
+            "timestamp":  str(tx["timeStamp"]),
+            "chain":      chain,
+            "is_error":   tx.get("isError") == "1",
+        }
+        for tx in results
+    ]
+
+
+def _unix_timestamp(value: Optional[str]) -> str:
+    """BlockCypher ISO-8601 time -> unix seconds string (the format used for ETH)."""
+    if not value:
+        return ""
+    try:
+        return str(int(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()))
+    except ValueError:
+        return ""
+
+
+def _first_address(entry: dict) -> str:
+    addresses = entry.get("addresses") or []
+    return addresses[0] if addresses else ""
+
+
+def parse_blockcypher_transactions(txs: list, address: str) -> list:
+    """
+    Convert BlockCypher full transactions into directed transfers for `address`.
+
+    - Outgoing (address funds an input): one transfer per output to another
+      address, valued at that output. Change back to the address is ignored.
+    - Incoming: the amount received by the address, attributed to the sending
+      input addresses in proportion to their input values. Coinbase receipts
+      have an empty sender.
+    """
+    transfers = []
+    for tx in txs:
+        inputs = tx.get("inputs") or []
+        outputs = tx.get("outputs") or []
+        timestamp = _unix_timestamp(tx.get("confirmed") or tx.get("received"))
+
+        def transfer(src, dst, satoshis):
+            return {
+                "hash":      tx.get("hash", ""),
+                "from":      src,
+                "to":        dst,
+                "value":     satoshis / 1e8,
+                "timestamp": timestamp,
+                "chain":     "btc",
+                "is_error":  False,
+            }
+
+        if any(address in (i.get("addresses") or []) for i in inputs):
+            for out in outputs:
+                recipient = _first_address(out)
+                if recipient != address:
+                    transfers.append(transfer(address, recipient, out.get("value", 0)))
+            continue
+
+        received = sum(o.get("value", 0) for o in outputs if address in (o.get("addresses") or []))
+        if received <= 0:
+            continue
+
+        senders: dict[str, int] = {}
+        for inp in inputs:
+            sender = _first_address(inp)
+            if sender:
+                senders[sender] = senders.get(sender, 0) + inp.get("output_value", 0)
+
+        if not senders:  # coinbase
+            transfers.append(transfer("", address, received))
+            continue
+
+        total_in = sum(senders.values())
+        for sender, value in senders.items():
+            share = received * value / total_in if total_in else received / len(senders)
+            transfers.append(transfer(sender, address, share))
+
+    return transfers
 
 
 async def fetch_btc_transactions(address: str, limit: int = 50) -> list:
     """Fetch Bitcoin transactions via BlockCypher."""
-    url = f"https://api.blockcypher.com/v1/btc/main/addrs/{address}/full"
-    params = {"token": BLOCKCYPHER_KEY, "limit": limit}
+    url = f"{CHAIN_CONFIG['btc']['base']}/addrs/{address}/full"
+    params = {"limit": min(limit, 50)}
+    if BLOCKCYPHER_KEY:
+        params["token"] = BLOCKCYPHER_KEY
 
-    try:
+    async def call():
         async with httpx.AsyncClient(timeout=30) as client:
             logger.info(f"Fetching BTC transactions for {address}")
             resp = await client.get(url, params=params)
-            if resp.status_code != 200:
-                logger.warning(f"BlockCypher API error: status={resp.status_code}")
-                if DEMO_MODE:
-                    return generate_demo_transactions(address, "btc", 10)
-                return []
-            data = resp.json()
+        if resp.status_code == 429:
+            raise _RetryableError("HTTP 429")
+        if resp.status_code != 200:
+            detail = ""
+            try:
+                detail = resp.json().get("error", "")
+            except ValueError:
+                pass
+            raise BlockchainAPIError(
+                f"BlockCypher returned HTTP {resp.status_code}" + (f": {detail}" if detail else ""),
+                chain="btc", address=address,
+            )
+        return _json_or_error(resp, "btc", address)
 
-        txns = []
-        tx_list = data.get("txs", [])
-        logger.info(f"Found {len(tx_list)} BTC transactions")
-        
-        if len(tx_list) == 0 and DEMO_MODE:
-            return generate_demo_transactions(address, "btc", 10)
-        
-        for tx in tx_list:
-            # Determine direction
-            inputs  = [i.get("addresses", [""])[0] for i in tx.get("inputs", [])]
-            outputs = [o.get("addresses", [""])[0] for o in tx.get("outputs", [])]
-            value   = tx.get("total", 0) / 1e8
-
-            for out_addr in outputs:
-                if out_addr and out_addr != address:
-                    txns.append({
-                        "hash":      tx["hash"],
-                        "from":      address,
-                        "to":        out_addr,
-                        "value":     value,
-                        "timestamp": str(tx.get("confirmed", tx.get("received", ""))),
-                        "chain":     "btc",
-                        "is_error":  False,
-                    })
-        return txns
-        
-    except Exception as e:
-        logger.error(f"Error fetching BTC transactions: {str(e)}")
-        if DEMO_MODE:
-            return generate_demo_transactions(address, "btc", 10)
-        raise
+    data = await _with_rate_limit_retry(call, chain="btc", address=address)
+    tx_list = data.get("txs") or []
+    logger.info(f"Found {len(tx_list)} BTC transactions")
+    return parse_blockcypher_transactions(tx_list, address)
 
 
 async def fetch_wallet_balance(address: str, chain: str) -> dict:
@@ -287,10 +370,17 @@ def detect_mixer_interaction(txns: list) -> bool:
 
 
 async def fetch_transactions(address: str, chain: str, limit: int = 100) -> list:
-    """Unified transaction fetcher for all chains."""
+    """
+    Unified transaction fetcher for all chains.
+
+    Returns [] only when the explorer confirms the address has no history.
+    Raises BlockchainAPIError when the history could not be fetched.
+    """
+    if chain not in CHAIN_CONFIG:
+        raise BlockchainAPIError(f"Unsupported chain: {chain}", chain=chain, address=address)
+    address = normalize_address(address, chain)
     logger.info(f"Fetching transactions: address={address}, chain={chain}, limit={limit}")
-    
+
     if chain == "btc":
         return await fetch_btc_transactions(address, limit)
-    else:
-        return await fetch_eth_transactions(address, chain, limit)
+    return await fetch_eth_transactions(address, chain, limit)

@@ -1,7 +1,7 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOut, Menu, Shield, CreditCard } from "lucide-react";
+import { LogOut, Menu, Shield, CreditCard, Building2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -22,11 +22,12 @@ import { cn } from "@/lib/utils";
 
 
 const NAV = [
-  { to: "/analyze", label: "Analyze" },
-  { to: "/history", label: "History" },
-  { to: "/osint", label: "OSINT" },
-  { to: "/compare", label: "Compare" },
-  { to: "/alerts", label: "Alerts" },
+  { to: "/dashboard", label: "Dashboard", authOnly: true },
+  { to: "/analyze", label: "Analyze", authOnly: false },
+  { to: "/history", label: "History", authOnly: true },
+  { to: "/osint", label: "OSINT", authOnly: false },
+  { to: "/compare", label: "Compare", authOnly: false },
+  { to: "/alerts", label: "Alerts", authOnly: true },
 ] as const;
 
 export function Navbar() {
@@ -67,35 +68,37 @@ export function Navbar() {
   const initials = (user?.email ?? "?").slice(0, 2).toUpperCase();
   const statusLabel = health.isError ? "Unreachable" : health.isSuccess ? "Healthy" : "Checking…";
 
-  const NavLinks = ({ onClick, stacked }: { onClick?: () => void; stacked?: boolean }) => (
-    <>
-      {NAV.map((item) => {
-        const active = mounted && pathname.startsWith(item.to);
-        return (
-          <Link
-            key={item.to}
-            to={item.to}
-            onClick={onClick}
-            className={cn(
-              "relative inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
-              stacked && "min-h-11 w-full border-b border-border py-3",
-              active
-                ? "bg-muted-surface font-medium text-foreground"
-                : "text-muted-foreground hover:bg-muted-surface/70 hover:text-foreground",
-            )}
-
-          >
-            {item.label}
-            {item.label === "Alerts" && unread > 0 ? (
-              <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 font-data text-[10px] font-semibold text-background">
-                {unread > 99 ? "99+" : unread}
-              </span>
-            ) : null}
-          </Link>
-        );
-      })}
-    </>
-  );
+  const NavLinks = ({ onClick, stacked }: { onClick?: () => void; stacked?: boolean }) => {
+    const visibleNav = NAV.filter((item) => !item.authOnly || !!user);
+    return (
+      <>
+        {visibleNav.map((item) => {
+          const active = mounted && pathname.startsWith(item.to);
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              onClick={onClick}
+              className={cn(
+                "relative inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
+                stacked && "min-h-11 w-full border-b border-border py-3",
+                active
+                  ? "bg-muted-surface font-medium text-foreground"
+                  : "text-muted-foreground hover:bg-muted-surface/70 hover:text-foreground",
+              )}
+            >
+              {item.label}
+              {item.label === "Alerts" && unread > 0 ? (
+                <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 font-data text-[10px] font-semibold text-background">
+                  {unread > 99 ? "99+" : unread}
+                </span>
+              ) : null}
+            </Link>
+          );
+        })}
+      </>
+    );
+  };
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-card/90 backdrop-blur-md">
@@ -160,6 +163,16 @@ export function Navbar() {
                   </span>
                 </div>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/settings/organization" className="flex items-center gap-2">
+                    <Building2 className="h-4 w-4" /> Organization Settings
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/settings/team" className="flex items-center gap-2">
+                    <Users className="h-4 w-4" /> Team Management
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/billing" className="flex items-center gap-2">
                     <CreditCard className="h-4 w-4" /> Billing & Plans

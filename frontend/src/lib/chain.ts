@@ -53,10 +53,21 @@ export function riskToneClass(label?: string): string {
   }
 }
 
+/**
+ * Parse a timestamp from the API. On-chain times arrive as unix-seconds strings
+ * ("1700000000"), which `new Date()` cannot read; other fields are ISO strings.
+ */
+export function parseTimestamp(value?: string | number | null): Date | null {
+  if (value === undefined || value === null || value === "") return null;
+  const s = String(value).trim();
+  const d = /^\d+$/.test(s) ? new Date(Number(s) * (s.length >= 13 ? 1 : 1000)) : new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 export function formatDate(value?: string): string {
   if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
+  const d = parseTimestamp(value);
+  if (!d) return value;
   return d.toLocaleString(undefined, {
     year: "numeric",
     month: "short",
@@ -68,8 +79,9 @@ export function formatDate(value?: string): string {
 
 export function relativeTime(value?: string): string {
   if (!value) return "—";
-  const d = new Date(value).getTime();
-  if (Number.isNaN(d)) return value;
+  const parsed = parseTimestamp(value);
+  if (!parsed) return value;
+  const d = parsed.getTime();
   const diff = Math.round((d - Date.now()) / 1000);
   const abs = Math.abs(diff);
   const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });

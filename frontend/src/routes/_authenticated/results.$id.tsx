@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bitcoin, Boxes, Download, Loader2, RefreshCw, Share2, ShieldCheck, Sparkles } from "lucide-react";
@@ -185,7 +185,7 @@ function ResultsPage() {
               </div>
               <Row label="Chain" value={chainName(data.chain)} />
               <Row label="Analyzed" value={formatDate(data.created_at ?? data.analyzed_at)} />
-              <Row label="Hop depth" value={data.hops ? ` hop${data.hops > 1 ? "s" : ""}` : "—"} />
+              <Row label="Hop depth" value={data.hops ? `${data.hops} hop${data.hops > 1 ? "s" : ""}` : "—"} />
               <Row label="Transactions" value={String(data.transaction_count ?? data.transactions?.length ?? 0)} />
             </dl>
           </div>

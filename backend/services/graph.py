@@ -8,10 +8,14 @@ import networkx as nx
 import asyncio
 import math
 import random
+import logging
+
 from services.blockchain import (
-    fetch_transactions, classify_address,
+    BlockchainAPIError, fetch_transactions, classify_address, normalize_address,
     KNOWN_MIXERS, KNOWN_EXCHANGES
 )
+
+logger = logging.getLogger(__name__)
 
 
 async def build_hop_graph(
@@ -24,8 +28,15 @@ async def build_hop_graph(
     Build a multi-hop transaction graph starting from root_address.
     Hop 0: root wallet | Hop 1: counterparties | Hop 2: their counterparties
     Returns (graph, hop_map, all_txns)
+
+    Raises BlockchainAPIError if the root wallet cannot be fetched. Addresses
+    further out that fail are kept as nodes marked fetch_failed and listed in
+    G.graph["fetch_failures"], so the graph is reported as incomplete rather
+    than silently treating those wallets as having no history.
     """
+    root_address = normalize_address(root_address, chain)
     G        = nx.DiGraph()
+    G.graph["fetch_failures"] = []
     hop_map  = {}
     visited  = set()
     queue    = [(root_address, 0)]
@@ -38,9 +49,15 @@ async def build_hop_graph(
         visited.add(address)
         hop_map[address] = hop
 
+        fetch_failed = False
         try:
             txns = await fetch_transactions(address, chain, limit=50)
-        except Exception:
+        except BlockchainAPIError as exc:
+            if address == root_address:
+                raise
+            logger.warning(f"Hop {hop} fetch failed for {address}: {exc}")
+            G.graph["fetch_failures"].append({"address": address, "hop": hop, "error": str(exc)})
+            fetch_failed = True
             txns = []
 
         all_txns[address] = txns
@@ -53,12 +70,14 @@ async def build_hop_graph(
             chain      = chain,
             tx_count   = len(txns),
             risk_score = 0,
+            fetch_failed = fetch_failed,
         )
 
         next_addresses = set()
         for tx in txns:
-            src = tx.get("from", "").lower()
-            dst = tx.get("to",   "").lower()
+            # Already normalized by the fetcher (BTC base58 is case-sensitive)
+            src = tx.get("from", "")
+            dst = tx.get("to",   "")
             val = tx.get("value", 0)
             if not src or not dst:
                 continue
@@ -127,7 +146,7 @@ def compute_node_risks(G: nx.DiGraph, root: str) -> dict:
 def detect_all_patterns(G: nx.DiGraph, root: str, transactions: list, hop_map: dict) -> list:
     """Detect all suspicious patterns in the transaction graph."""
     flags = []
-    addr  = root.lower()
+    addr  = root
 
     def add(f):
         if f not in flags: flags.append(f)
@@ -225,5 +244,8 @@ def serialize_graph(G: nx.DiGraph, risk_scores: dict, root: str) -> dict:
             "exchange_nodes": sum(1 for _, d in G.nodes(data=True) if d.get("node_type") == "exchange"),
             "max_hops":       max((d.get("hop", 0) for _, d in G.nodes(data=True)), default=0),
             "density":        round(nx.density(G), 4),
+            # Counterparties whose history could not be fetched (e.g. rate limits)
+            "unfetched_addresses": len(G.graph.get("fetch_failures", [])),
+            "complete":       not G.graph.get("fetch_failures"),
         }
     }
