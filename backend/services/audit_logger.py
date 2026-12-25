@@ -4,13 +4,36 @@ Records security-relevant events for compliance and investigation
 """
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
-from typing import Optional
+from dataclasses import dataclass, field
+from typing import List, Optional
 from datetime import datetime, timezone, timedelta
 import uuid
 import logging
 
 from models_auth_security import AuditEvent
 from models_billing import Subscription
+
+
+@dataclass
+class AuditLogFilters:
+    """Optional filters for querying or exporting audit logs."""
+    event_type: Optional[str] = None
+    user_id: Optional[uuid.UUID] = None
+    ip_address: Optional[str] = None
+    result: Optional[str] = None
+    severity: Optional[str] = None
+    start_date: Optional[datetime] = None
+    end_date: Optional[datetime] = None
+
+
+@dataclass
+class PaginatedAuditLogs:
+    """One page of audit events plus pagination totals."""
+    logs: List[AuditEvent] = field(default_factory=list)
+    total_count: int = 0
+    page: int = 1
+    page_size: int = 50
+    total_pages: int = 0
 
 logger = logging.getLogger(__name__)
 

@@ -348,7 +348,7 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['org_id'], ['organizations.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id')
     )
-    op.create_index('idx_payment_methods_default', 'payment_methods', ['org_id', 'is_default'], unique=False, postgresql_where=sa.text('is_default = 1'))
+    op.create_index('idx_payment_methods_default', 'payment_methods', ['org_id', 'is_default'], unique=False, postgresql_where=sa.text('is_default = true'))
     op.create_index(op.f('ix_payment_methods_id'), 'payment_methods', ['id'], unique=False)
     op.create_index(op.f('ix_payment_methods_org_id'), 'payment_methods', ['org_id'], unique=False)
     op.create_index(op.f('ix_payment_methods_stripe_payment_method_id'), 'payment_methods', ['stripe_payment_method_id'], unique=True)
@@ -532,7 +532,7 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_payment_methods_stripe_payment_method_id'), table_name='payment_methods')
     op.drop_index(op.f('ix_payment_methods_org_id'), table_name='payment_methods')
     op.drop_index(op.f('ix_payment_methods_id'), table_name='payment_methods')
-    op.drop_index('idx_payment_methods_default', table_name='payment_methods', postgresql_where=sa.text('is_default = 1'))
+    op.drop_index('idx_payment_methods_default', table_name='payment_methods', postgresql_where=sa.text('is_default = true'))
     op.drop_table('payment_methods')
     op.drop_index(op.f('ix_organization_security_policies_org_id'), table_name='organization_security_policies')
     op.drop_table('organization_security_policies')

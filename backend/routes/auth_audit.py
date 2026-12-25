@@ -12,7 +12,7 @@ from datetime import datetime
 from database import get_db
 from middleware.auth_helper import get_current_user_id
 from middleware.organization import require_role
-from services.audit_logger import AuditLogger
+from services.audit_logger import AuditLogFilters, AuditLogger
 from schemas_auth import (
     AuditLogListResponse,
     AuditEventResponse,
@@ -130,12 +130,14 @@ async def list_audit_logs(
         audit_logger = AuditLogger(db)
         result_data = await audit_logger.query_audit_logs(
             org_id=org_id,
-            event_type=event_type,
-            user_id=parsed_user_id,
-            start_date=start_date,
-            end_date=end_date,
-            result=result,
-            severity=severity,
+            filters=AuditLogFilters(
+                event_type=event_type,
+                user_id=parsed_user_id,
+                start_date=start_date,
+                end_date=end_date,
+                result=result,
+                severity=severity,
+            ),
             page=page,
             page_size=page_size
         )
@@ -154,12 +156,17 @@ async def list_audit_logs(
                 severity=log.severity,
                 created_at=log.created_at
             )
-            for log in result_data["logs"]
+            for log in result_data.logs
         ]
         
         return AuditLogListResponse(
             logs=logs_response,
-            pagination=result_data["pagination"]
+            pagination={
+                "page": result_data.page,
+                "page_size": result_data.page_size,
+                "total_pages": result_data.total_pages,
+                "total_count": result_data.total_count,
+            }
         )
         
     except HTTPException:
@@ -215,14 +222,16 @@ async def export_audit_logs(
         
         # Export audit logs
         audit_logger = AuditLogger(db)
-        csv_data = await audit_logger.export_audit_logs_csv(
+        csv_data = await audit_logger.export_audit_logs(
             org_id=org_id,
-            event_type=export_request.event_type,
-            user_id=parsed_user_id,
-            start_date=export_request.start_date,
-            end_date=export_request.end_date,
-            result=export_request.result,
-            severity=export_request.severity
+            filters=AuditLogFilters(
+                event_type=export_request.event_type,
+                user_id=parsed_user_id,
+                start_date=export_request.start_date,
+                end_date=export_request.end_date,
+                result=export_request.result,
+                severity=export_request.severity,
+            ),
         )
         
         # Generate filename with timestamp
