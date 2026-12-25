@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 export const THEME_STORAGE_KEY = "mkchain-theme";
 
 /** Inline script string: applies the stored/system theme before first paint. */
-export const themeInitScript = `(function(){try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');if(!t){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.style.colorScheme=t;}catch(e){}})();`;
+export const themeInitScript = `(function(){try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');if(!t){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.style.colorScheme=t;document.documentElement.setAttribute('data-theme',t);}catch(e){}})();`;
 
 function currentTheme(): "light" | "dark" {
   if (typeof document === "undefined") return "light";
