@@ -89,7 +89,7 @@ export function Navbar() {
             >
               {item.label}
               {item.label === "Alerts" && unread > 0 ? (
-                <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 font-data text-[10px] font-semibold text-background">
+                <span className="font-data text-xs text-danger" aria-label={`${unread} unread`}>
                   {unread > 99 ? "99+" : unread}
                 </span>
               ) : null}
@@ -101,13 +101,13 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-card/90 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-border bg-card">
       <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6">
         <Link to="/" className="flex min-h-11 items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Shield className="h-4 w-4" />
+            <Shield className="size-4" strokeWidth={1.5} />
           </span>
-          <span className="text-[17px] font-semibold tracking-tight text-foreground">MKChain</span>
+          <span className="text-base font-medium text-foreground">MKChain</span>
         </Link>
 
         <div className="hidden items-center gap-1 md:flex">
@@ -129,29 +129,29 @@ export function Navbar() {
                 <button
                   type="button"
                   aria-label="Account menu"
-                  className="hidden h-10 items-center gap-2 rounded-full px-1 pr-2 transition-colors hover:bg-foreground/[0.04] sm:flex"
+                  className="hidden h-10 items-center gap-2 rounded-full px-1 pr-2 transition-colors hover:bg-muted-surface sm:flex"
                 >
                   <span
                     className={cn(
                       "h-1.5 w-1.5 rounded-full",
-                      health.isError ? "bg-danger" : health.isSuccess ? "pulse-dot bg-success" : "bg-muted-foreground",
+                      health.isError ? "bg-danger" : health.isSuccess ? "bg-success" : "bg-muted-foreground",
                     )}
                     aria-hidden="true"
                   />
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-muted-surface font-data text-[11px] font-semibold text-foreground">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-muted-surface font-data text-xs font-medium text-foreground">
                     {initials}
                   </span>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64 border-border bg-card">
                 <div className="px-2 py-2">
-                  <p className="text-[10px] tracking-[0.18em] text-muted-foreground uppercase">Signed in as</p>
+                  <p className="text-xs text-muted-foreground">Signed in as</p>
                   <p className="mt-1 font-data text-xs break-all text-foreground">{user.email}</p>
                 </div>
                 <DropdownMenuSeparator />
                 <div className="flex items-center justify-between px-2 py-2">
                   <span className="text-xs text-muted-foreground">API status</span>
-                  <span className="inline-flex items-center gap-1.5 font-data text-[11px] text-foreground">
+                  <span className="inline-flex items-center gap-1.5 font-data text-xs text-foreground">
                     <span
                       className={cn(
                         "h-1.5 w-1.5 rounded-full",
@@ -165,17 +165,17 @@ export function Navbar() {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
                   <Link to="/settings/organization" className="flex items-center gap-2">
-                    <Building2 className="h-4 w-4" /> Organization Settings
+                    <Building2 className="h-4 w-4" /> Organization settings
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/settings/team" className="flex items-center gap-2">
-                    <Users className="h-4 w-4" /> Team Management
+                    <Users className="h-4 w-4" /> Team
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/billing" className="flex items-center gap-2">
-                    <CreditCard className="h-4 w-4" /> Billing & Plans
+                    <CreditCard className="h-4 w-4" /> Billing and plans
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -189,11 +189,15 @@ export function Navbar() {
 
           {!loading && !user ? (
             <div className="hidden items-center gap-2 sm:flex">
-              <Button asChild variant="ghost" size="sm" className="min-h-11">
-                <Link to="/login" search={{}}>Login</Link>
-              </Button>
-              <Button asChild size="sm" className="bg-primary min-h-11 font-medium text-primary-foreground hover:bg-primary/90">
-                <Link to="/signup">Get Started</Link>
+              <Link
+                to="/login"
+                search={{}}
+                className="inline-flex min-h-11 items-center px-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Log in
+              </Link>
+              <Button asChild size="sm" className="min-h-10 font-medium">
+                <Link to="/signup">Create account</Link>
               </Button>
             </div>
           ) : null}
@@ -205,13 +209,13 @@ export function Navbar() {
               </Button>
             </SheetTrigger>
             <SheetContent side="right" className="w-[85vw] max-w-sm border-border bg-card p-6">
-              <SheetTitle className="text-brand-gradient text-lg">MKChain</SheetTitle>
+              <SheetTitle className="text-base font-medium text-foreground">MKChain</SheetTitle>
               <div className="mt-4 flex flex-col">
                 <NavLinks stacked onClick={() => setOpen(false)} />
                 <Link
                   to="/billing"
                   onClick={() => setOpen(false)}
-                  className="relative inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors min-h-11 w-full border-b border-border py-3 text-muted-foreground hover:bg-muted-surface/70 hover:text-foreground"
+                  className="relative inline-flex min-h-11 w-full items-center gap-2 rounded-md border-b border-border px-3 py-3 text-sm text-muted-foreground transition-colors hover:bg-muted-surface/70 hover:text-foreground"
                 >
                   <CreditCard className="h-4 w-4" />
                   Billing
@@ -228,10 +232,10 @@ export function Navbar() {
                 ) : (
                   <>
                     <Button asChild variant="outline" className="min-h-11" onClick={() => setOpen(false)}>
-                      <Link to="/login" search={{}}>Login</Link>
+                      <Link to="/login" search={{}}>Log in</Link>
                     </Button>
-                    <Button asChild className="bg-primary min-h-11 font-medium text-primary-foreground" onClick={() => setOpen(false)}>
-                      <Link to="/signup">Get Started</Link>
+                    <Button asChild className="min-h-11 font-medium" onClick={() => setOpen(false)}>
+                      <Link to="/signup">Create account</Link>
                     </Button>
                   </>
                 )}
