@@ -15,6 +15,8 @@
     "rolldown": "1.2.1"
   },
   "dependencies": {
+    "@astryxdesign/core": "^0.7.35",
+    "@astryxdesign/theme-neutral": "^0.7.35",
     "@hookform/resolvers": "^5.2.2",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
@@ -42,6 +44,7 @@
     "@radix-ui/react-toggle": "^1.1.10",
     "@radix-ui/react-toggle-group": "^1.1.11",
     "@radix-ui/react-tooltip": "^1.2.8",
+    "@stylexjs/stylex": "^0.19.2",
     "@supabase/supabase-js": "^2.112.4",
     "@tailwindcss/vite": "^4.2.1",
     "@tanstack/react-query": "^5.101.1",
@@ -76,6 +79,7 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "^0.7.35",
     "@eslint/js": "^9.32.0",
     "@lovable.dev/vite-tanstack-config": "^2.20.0",
     "@types/node": "^22.16.5",

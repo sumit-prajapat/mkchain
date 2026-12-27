@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { AppTheme } from "@/components/AppTheme";
 import { Navbar } from "@/components/Navbar";
 import { themeInitScript } from "@/components/ThemeToggle";
 import { Toaster } from "@/components/ui/sonner";
@@ -139,6 +140,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <OrganizationProvider>
+        <AppTheme>
         <TooltipProvider delayDuration={150}>
           <div className="flex min-h-screen flex-col">
             <Navbar />
@@ -148,10 +150,10 @@ function RootComponent() {
             </main>
             <footer className="border-t border-border py-6">
               <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
-                <p className="font-data text-[11px] text-muted-foreground">
+                <p className="font-data text-xs text-muted-foreground">
                   MKChain · blockchain forensics intelligence
                 </p>
-                <p className="font-data text-[11px] text-muted-foreground">
+                <p className="font-data text-xs text-muted-foreground">
                   Analytical output is investigative signal, not legal determination.
                 </p>
               </div>
@@ -159,6 +161,7 @@ function RootComponent() {
           </div>
           <Toaster position="top-right" richColors closeButton />
         </TooltipProvider>
+        </AppTheme>
       </OrganizationProvider>
     </QueryClientProvider>
   );

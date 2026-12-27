@@ -1,11 +1,30 @@
-﻿@import "tailwindcss" source(none);
+/* Cascade order: Astryx layers sit between Tailwind's base and its components/utilities,
+   so utilities still win and the Astryx reset never overrides app styles. Must stay first. */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
+@import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "./themes/mkchain/mkchain.css";
+
+/* App colors follow the .dark class, not the OS: keep native chrome in step. */
+:where(html:not([data-theme])) { color-scheme: light; }
+
+/* The Astryx <Theme> wrapper defaults text to 14px. Pages not yet built with Astryx
+   expect the 16px browser default; Astryx Text sets its own size, so it is unaffected. */
+@layer components {
+  :where([data-astryx-theme="mkchain"]) {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+}
 
 @custom-variant dark (&:is(.dark *));
 
 /*
- * MKChain â€” light-first enterprise design system.
+ * MKChain: light-first enterprise design system.
  * Calm neutrals, restrained teal action colour, semantic risk palette.
  * Never hardcode colours in components; use these tokens.
  */
@@ -64,9 +83,23 @@
   --color-sidebar-accent-foreground: var(--foreground);
   --color-sidebar-border: var(--border);
   --color-sidebar-ring: var(--ring);
+  --color-chain-eth: var(--chain-eth);
+  --color-chain-btc: var(--chain-btc);
+  --color-chain-polygon: var(--chain-polygon);
+  --color-risk-high: var(--risk-high);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
 }
 
 :root {
+  /* Data colors: each one means something (a chain or a risk level) */
+  --chain-eth: #5b6fd6;
+  --chain-btc: #e8891a;
+  --chain-polygon: #8247e5;
+  --risk-high: #ea580c;
+  /* Deep teal "case folder" surface for one closing panel */
+  --ink: #0c3b38;
+  --ink-foreground: #e7f3f1;
   --radius: 0.5rem; /* 8px */
 
   --background: #f7f8fa;
@@ -99,52 +132,59 @@
   --input: #dde3ea;
   --ring: #0f766e;
 
-  --gradient-brand: linear-gradient(100deg, #0f766e, #0e7490);
-  --gradient-primary: linear-gradient(120deg, #0f766e, #115e59);
+  /* Kept for older components; solid on purpose (no hue gradients). */
+  --gradient-brand: linear-gradient(#0f766e, #0f766e);
+  --gradient-primary: linear-gradient(#0f766e, #0f766e);
   --shadow-panel: 0 1px 2px rgb(16 24 40 / 5%), 0 1px 3px rgb(16 24 40 / 6%);
   --shadow-lift: 0 8px 24px -12px rgb(16 24 40 / 25%);
 }
 
 
 .dark {
+  --chain-eth: #8193ee;
+  --chain-btc: #f2a046;
+  --chain-polygon: #a57cf0;
+  --risk-high: #fb923c;
+  --ink: #0f2e2c;
+  --ink-foreground: #dcefec;
   color-scheme: dark;
 
-  /* Enterprise Dark Theme - Netflix/Stripe inspired */
-  --background: #0a0e14;          /* Deep navy, not pure black */
-  --surface: #141922;             /* Elevated surfaces */
-  --muted-surface: #1a2030;       /* Hover states */
-  --card: #141922;                /* Card background */
-  --card-foreground: #e2e8f0;     /* Bright white text */
-  --popover: #141922;
-  --popover-foreground: #e2e8f0;
-  --foreground: #e2e8f0;          /* Primary text */
-  --muted: #1a2030;
-  --muted-foreground: #94a3b8;    /* Secondary text */
+  /* Cool graphite ramp; depth from surface steps, not glow */
+  --background: #0f1114;
+  --surface: #15181c;
+  --muted-surface: #1b1f24;
+  --card: #15181c;
+  --card-foreground: #e6e8eb;
+  --popover: #181b20;
+  --popover-foreground: #e6e8eb;
+  --foreground: #e6e8eb;
+  --muted: #1b1f24;
+  --muted-foreground: #969ca6;
 
-  /* Accent colors - More vibrant for dark bg */
-  --accent-teal: #00d9ff;         /* Bright cyan */
-  --accent-violet: #a78bfa;       /* Bright purple */
+  /* Muted teal accent, no neon */
+  --accent-teal: #3fb3a3;
+  --accent-violet: #9a94d6;
   --success: #10b981;             /* Emerald */
   --warning: #f59e0b;             /* Amber */
   --danger: #ef4444;              /* Red */
   --critical: #dc2626;            /* Dark red */
 
-  --primary: #00d9ff;
-  --primary-foreground: #0a0e14;
-  --on-accent: #0a0e14;
-  --secondary: #1a2030;
-  --secondary-foreground: #e2e8f0;
-  --accent: #1a2030;
-  --accent-foreground: #e2e8f0;
+  --primary: #3fb3a3;
+  --primary-foreground: #0b1513;
+  --on-accent: #0b1513;
+  --secondary: #1b1f24;
+  --secondary-foreground: #e6e8eb;
+  --accent: #1b1f24;
+  --accent-foreground: #e6e8eb;
 
-  --border: #27303f;              /* Subtle borders */
-  --input: #27303f;
-  --ring: #00d9ff;
+  --border: #262b31;
+  --input: #2c3238;
+  --ring: #3fb3a3;
 
-  /* Enterprise gradients */
-  --gradient-brand: linear-gradient(135deg, #00d9ff, #7c3aed);
-  --gradient-primary: linear-gradient(135deg, #4facfe, #00f2fe);
-  --gradient-premium: linear-gradient(135deg, #f093fb, #f5576c);
+  /* Kept for older components; solid on purpose (no hue gradients). */
+  --gradient-brand: linear-gradient(#3fb3a3, #3fb3a3);
+  --gradient-primary: linear-gradient(#3fb3a3, #3fb3a3);
+  --gradient-premium: linear-gradient(#3fb3a3, #3fb3a3);
   --shadow-panel: 0 4px 24px rgb(0 0 0 / 40%);
   --shadow-lift: 0 12px 40px -12px rgb(0 0 0 / 60%);
 }
@@ -173,8 +213,7 @@
 
 @utility font-data {
   font-family: var(--font-mono);
-  font-feature-settings: "ss01", "zero";
-  letter-spacing: -0.01em;
+  font-feature-settings: "ss01", "zero", "tnum";
 }
 
 @utility text-brand-gradient {
@@ -829,4 +868,10 @@
 .bg-layer-content {
   position: relative;
   z-index: 2;
+}
+
+/* Graph paper: a faint dot grid from the case-file world, used behind the hero only */
+@utility bg-graph-paper {
+  background-image: radial-gradient(color-mix(in oklab, var(--color-primary) 22%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
