@@ -20,6 +20,11 @@ from cryptography.fernet import Fernet
 
 from models_auth_security import UserTOTPSecret, UserBackupCode, TOTPRecoveryCode
 
+# Email recovery limits
+RECOVERY_CODE_TTL_MINUTES = 10
+MAX_RECOVERY_CODE_ATTEMPTS = 5
+RECOVERY_RESEND_COOLDOWN_SECONDS = 60
+
 
 class TOTPService:
     """Service for TOTP-based two-factor authentication"""
@@ -241,7 +246,7 @@ class TOTPService:
         """
         Disable TOTP for user
         
-        Note: Password confirmation should be handled at the route level
+        The route checks the second factor (or an email recovery code) first.
         
         Args:
             user_id: UUID of the user
@@ -264,9 +269,15 @@ class TOTPService:
         self.db.query(UserBackupCode).filter(
             UserBackupCode.user_id == user_id
         ).delete()
-        
+
+        # Pending email recovery codes have nothing left to recover
+        self.db.query(TOTPRecoveryCode).filter(
+            TOTPRecoveryCode.user_id == user_id,
+            TOTPRecoveryCode.is_used == False
+        ).delete()
+
         self.db.commit()
-        
+
         return True
     
     async def generate_backup_codes(self, user_id: uuid.UUID, count: int = 10) -> List[str]:
@@ -396,7 +407,7 @@ class TOTPService:
         code_hash = bcrypt.hashpw(code.encode(), bcrypt.gensalt(rounds=10)).decode()
         
         # Set expiry to 10 minutes from now
-        expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
+        expires_at = datetime.now(timezone.utc) + timedelta(minutes=RECOVERY_CODE_TTL_MINUTES)
         
         # Store hashed code
         recovery_code_record = TOTPRecoveryCode(
@@ -404,21 +415,57 @@ class TOTPService:
             user_id=user_id,
             code_hash=code_hash,
             is_used=False,
-            expires_at=expires_at
+            failed_attempts=0,
+            expires_at=expires_at,
+            created_at=datetime.now(timezone.utc),
         )
         self.db.add(recovery_code_record)
         self.db.commit()
-        
+
         return code, expires_at
-    
+
+    async def invalidate_recovery_codes(self, user_id: uuid.UUID) -> None:
+        """Delete the user's unused recovery codes, e.g. when the email failed."""
+        self.db.query(TOTPRecoveryCode).filter(
+            TOTPRecoveryCode.user_id == user_id,
+            TOTPRecoveryCode.is_used == False
+        ).delete()
+        self.db.commit()
+
+    async def recovery_code_cooldown_remaining(self, user_id: uuid.UUID) -> int:
+        """
+        Seconds the user must wait before another recovery email can be sent.
+
+        Stops a signed-in session from flooding the user's inbox.
+        """
+        latest = self.db.query(TOTPRecoveryCode).filter(
+            TOTPRecoveryCode.user_id == user_id
+        ).order_by(TOTPRecoveryCode.created_at.desc()).first()
+
+        if not latest or not latest.created_at:
+            return 0
+
+        created_at = latest.created_at
+        if created_at.tzinfo is None:
+            # SQLite drops the timezone; stored values are UTC.
+            created_at = created_at.replace(tzinfo=timezone.utc)
+
+        elapsed = (datetime.now(timezone.utc) - created_at).total_seconds()
+        return max(0, int(RECOVERY_RESEND_COOLDOWN_SECONDS - elapsed))
+
     async def verify_recovery_code(self, user_id: uuid.UUID, code: str) -> bool:
         """
         Verify recovery code and mark as used if valid
-        
+
+        A wrong guess counts against every active code. After
+        MAX_RECOVERY_CODE_ATTEMPTS wrong guesses the code is burned and the
+        user has to request a new one, so the six digits cannot be guessed
+        within the code's lifetime.
+
         Args:
             user_id: UUID of the user
             code: 6-digit recovery code
-            
+
         Returns:
             True if code is valid and not expired, False otherwise
         """
@@ -445,9 +492,18 @@ class TOTPService:
             except ValueError:
                 # Invalid hash format, skip
                 continue
-        
+
+        # Wrong code: count the attempt and burn codes that hit the limit
+        for recovery_code_record in recovery_codes:
+            attempts = (recovery_code_record.failed_attempts or 0) + 1
+            recovery_code_record.failed_attempts = attempts
+            if attempts >= MAX_RECOVERY_CODE_ATTEMPTS:
+                recovery_code_record.is_used = True
+                recovery_code_record.used_at = datetime.now(timezone.utc)
+        self.db.commit()
+
         return False
-    
+
     async def cleanup_expired_recovery_codes(self) -> int:
         """
         Clean up expired recovery codes (background job)

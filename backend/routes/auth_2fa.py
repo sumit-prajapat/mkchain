@@ -10,8 +10,13 @@ import logging
 
 from database import get_db
 from middleware.auth_helper import get_current_user_id
-from services.totp_service import TOTPService
+from services.totp_service import (
+    TOTPService,
+    MAX_RECOVERY_CODE_ATTEMPTS,
+    RECOVERY_CODE_TTL_MINUTES,
+)
 from services.audit_logger import AuditLogger
+from services.email_service import EmailService
 from schemas_auth import (
     TOTPSetupResponse,
     TOTPEnableRequest,
@@ -20,12 +25,19 @@ from schemas_auth import (
     TOTPStatusResponse,
     AuthSuccessResponse,
     BackupCodesResponse,
+    TOTPRecoveryRequestResponse,
+    TOTPRecoveryVerifyRequest,
     ErrorResponse,
 )
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/auth/2fa", tags=["2FA Authentication"])
+
+# Audit event types for email recovery
+EVENT_2FA_RECOVERY_REQUESTED = "2fa_recovery_requested"
+EVENT_2FA_RECOVERY_FAILED = "2fa_recovery_failed"
+EVENT_2FA_RECOVERY_COMPLETED = "2fa_recovery_completed"
 
 
 def get_client_ip(request: Request) -> str:
@@ -330,41 +342,67 @@ async def disable_2fa(
     db: Session = Depends(get_db)
 ):
     """
-    Disable 2FA with password confirmation
+    Disable 2FA after proving the second factor is still in hand
     
-    Requires the user's current password for security. This will:
+    Takes a current authenticator code or an unused backup code, so a stolen
+    session alone cannot turn 2FA off. Someone who has lost both uses email
+    recovery instead (/recovery/request, then /recovery/verify). This will:
     - Disable TOTP authentication
     - Delete all backup codes
     - Log the disablement event
     
     Args:
-        disable_request: Contains current password for confirmation
+        disable_request: 6-digit TOTP code or 8-character backup code
     
     Returns:
         Success message if 2FA is disabled
     
     Raises:
-        - 400: If password is incorrect or 2FA is not enabled
+        - 400: If 2FA is not enabled or the code is incorrect
         - 401: If user is not authenticated
     
     Requirements: 1.8, 17.3
-    
-    Note: Password verification should be done against Supabase Auth.
-    For now, we'll disable 2FA without password check since password
-    verification requires Supabase integration.
     """
     try:
         org_id = get_org_id_from_request(request)
         user_uuid = uuid.UUID(user_id)
         
-        # TODO: Verify password with Supabase Auth
-        # For now, we proceed without password verification
-        # In production, this should verify the password first
-        
-        # Initialize TOTP service
         totp_service = TOTPService(db)
         
-        # Disable 2FA
+        if not await totp_service.check_2fa_status(user_uuid):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Two-factor authentication is not enabled"
+            )
+        
+        code = disable_request.code
+        is_backup_code = len(code) == 8
+        if is_backup_code:
+            valid = await totp_service.verify_backup_code(user_uuid, code)
+        else:
+            valid = await totp_service.verify_totp_code(user_uuid, code)
+        
+        audit_logger = AuditLogger(db)
+        if not valid:
+            await audit_logger.log_event(
+                org_id=org_id,
+                user_id=user_uuid,
+                event_type=AuditLogger.EVENT_2FA_VERIFY_FAILURE,
+                event_category=AuditLogger.CATEGORY_AUTHENTICATION,
+                ip_address=get_client_ip(request),
+                user_agent=get_user_agent(request),
+                metadata={
+                    "action": "disable",
+                    "verification_type": "backup_code" if is_backup_code else "totp_code",
+                },
+                result=AuditLogger.RESULT_FAILURE,
+                severity=AuditLogger.SEVERITY_WARNING
+            )
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The code you entered is incorrect. Please try again."
+            )
+        
         disabled = await totp_service.disable_totp(user_uuid)
         
         if not disabled:
@@ -374,7 +412,6 @@ async def disable_2fa(
             )
         
         # Log disablement
-        audit_logger = AuditLogger(db)
         await audit_logger.log_event(
             org_id=org_id,
             user_id=user_uuid,
@@ -382,7 +419,10 @@ async def disable_2fa(
             event_category=AuditLogger.CATEGORY_AUTHENTICATION,
             ip_address=get_client_ip(request),
             user_agent=get_user_agent(request),
-            metadata={"action": "disabled"},
+            metadata={
+                "action": "disabled",
+                "verification_type": "backup_code" if is_backup_code else "totp_code",
+            },
             result=AuditLogger.RESULT_SUCCESS,
             severity=AuditLogger.SEVERITY_WARNING
         )
@@ -508,21 +548,209 @@ async def regenerate_backup_codes(
 
 # ============================================================================
 # 2FA Email Recovery Endpoints
+#
+# For a user who has lost both the authenticator and the backup codes. The
+# user signs in with their password first (these routes need a Supabase
+# session), then proves they own the account's inbox with a code we email to
+# the address in their token. Passing both turns 2FA off; they set it up again
+# from Security settings. Passwords are not touched here: resets stay with
+# Supabase.
 # ============================================================================
 
-RECOVERY_NOT_AVAILABLE = (
-    "2FA recovery by email is not available yet. "
-    "Use a backup code, or ask an organization admin for help."
-)
+def _require_recovery_context(request: Request) -> str:
+    """Return the signed-in user's email, or refuse callers recovery is not for."""
+    if getattr(request.state, "is_api_key_auth", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="2FA recovery requires signing in with your password, not an API key"
+        )
+    email = getattr(request.state, "user_email", None)
+    if not email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Your account has no email address to send a recovery code to"
+        )
+    return email
 
 
-@router.post("/recovery/request", status_code=status.HTTP_501_NOT_IMPLEMENTED)
-async def request_2fa_recovery():
-    """Not implemented yet: answers 501 instead of claiming an email was sent."""
-    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail=RECOVERY_NOT_AVAILABLE)
+@router.post("/recovery/request", response_model=TOTPRecoveryRequestResponse, status_code=status.HTTP_200_OK)
+async def request_2fa_recovery(
+    request: Request,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db)
+):
+    """
+    Email a one-time recovery code to the signed-in user
+    
+    The code goes to the email address on the user's account, never to an
+    address from the request. A new request replaces the previous code, and
+    requests are limited to one per minute.
+    
+    Returns:
+        Success message with expiry time
+    
+    Raises:
+        - 400: If 2FA is not enabled or the account has no email
+        - 401: If user is not authenticated
+        - 403: If the caller used an API key
+        - 429: If a code was sent less than a minute ago
+        - 503: If the email could not be sent
+    
+    Requirements: 21.1-21.3, 21.5
+    """
+    email = _require_recovery_context(request)
+    try:
+        org_id = get_org_id_from_request(request)
+        user_uuid = uuid.UUID(user_id)
+        
+        totp_service = TOTPService(db)
+        
+        if not await totp_service.check_2fa_status(user_uuid):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Two-factor authentication is not enabled"
+            )
+        
+        wait = await totp_service.recovery_code_cooldown_remaining(user_uuid)
+        if wait > 0:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"A recovery code was just sent. Try again in {wait} seconds.",
+                headers={"Retry-After": str(wait)},
+            )
+        
+        recovery_code, _expires_at = await totp_service.generate_recovery_code(user_uuid)
+        
+        sent = await EmailService().send_2fa_recovery_code(
+            to_email=email,
+            recovery_code=recovery_code,
+            expires_in_minutes=RECOVERY_CODE_TTL_MINUTES,
+        )
+        if not sent:
+            # Don't leave a live code behind that nobody received
+            await totp_service.invalidate_recovery_codes(user_uuid)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="We could not send the recovery email. Please try again later."
+            )
+        
+        await AuditLogger(db).log_event(
+            org_id=org_id,
+            user_id=user_uuid,
+            event_type=EVENT_2FA_RECOVERY_REQUESTED,
+            event_category=AuditLogger.CATEGORY_AUTHENTICATION,
+            ip_address=get_client_ip(request),
+            user_agent=get_user_agent(request),
+            metadata={"channel": "email"},
+            result=AuditLogger.RESULT_SUCCESS,
+            severity=AuditLogger.SEVERITY_WARNING
+        )
+        
+        return TOTPRecoveryRequestResponse(
+            success=True,
+            message="A recovery code has been sent to the email address on your account.",
+            expires_in_minutes=RECOVERY_CODE_TTL_MINUTES
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error requesting 2FA recovery for user {user_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to process recovery request"
+        )
 
 
-@router.post("/recovery/verify", status_code=status.HTTP_501_NOT_IMPLEMENTED)
-async def verify_2fa_recovery():
-    """Not implemented yet: answers 501 instead of claiming 2FA was disabled."""
-    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail=RECOVERY_NOT_AVAILABLE)
+@router.post("/recovery/verify", response_model=AuthSuccessResponse, status_code=status.HTTP_200_OK)
+async def verify_2fa_recovery(
+    verify_request: TOTPRecoveryVerifyRequest,
+    request: Request,
+    user_id: str = Depends(get_current_user_id),
+    db: Session = Depends(get_db)
+):
+    """
+    Turn off 2FA with the emailed recovery code
+    
+    The code is single-use, expires after 10 minutes and stops working after
+    5 wrong guesses. On success 2FA and the backup codes are removed, a
+    critical audit event is written and the user is emailed a notice.
+    
+    Args:
+        verify_request: 6-digit recovery code from the email
+    
+    Returns:
+        Success message after 2FA is disabled
+    
+    Raises:
+        - 400: If the code is wrong, expired or used up
+        - 401: If user is not authenticated
+        - 403: If the caller used an API key
+    
+    Requirements: 21.4-21.6
+    """
+    email = _require_recovery_context(request)
+    try:
+        org_id = get_org_id_from_request(request)
+        user_uuid = uuid.UUID(user_id)
+        
+        totp_service = TOTPService(db)
+        audit_logger = AuditLogger(db)
+        
+        valid = await totp_service.verify_recovery_code(user_uuid, verify_request.recovery_code)
+        if not valid:
+            await audit_logger.log_event(
+                org_id=org_id,
+                user_id=user_uuid,
+                event_type=EVENT_2FA_RECOVERY_FAILED,
+                event_category=AuditLogger.CATEGORY_AUTHENTICATION,
+                ip_address=get_client_ip(request),
+                user_agent=get_user_agent(request),
+                metadata={"reason": "invalid_or_expired_code"},
+                result=AuditLogger.RESULT_FAILURE,
+                severity=AuditLogger.SEVERITY_WARNING
+            )
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "The recovery code is incorrect or has expired. "
+                    f"A code stops working after {MAX_RECOVERY_CODE_ATTEMPTS} wrong tries; "
+                    "request a new one if needed."
+                )
+            )
+        
+        await totp_service.disable_totp(user_uuid)
+        
+        ip_address = get_client_ip(request)
+        await audit_logger.log_event(
+            org_id=org_id,
+            user_id=user_uuid,
+            event_type=EVENT_2FA_RECOVERY_COMPLETED,
+            event_category=AuditLogger.CATEGORY_AUTHENTICATION,
+            ip_address=ip_address,
+            user_agent=get_user_agent(request),
+            metadata={"action": "2fa_disabled", "channel": "email"},
+            result=AuditLogger.RESULT_SUCCESS,
+            severity=AuditLogger.SEVERITY_CRITICAL
+        )
+        
+        # Best effort: 2FA is already off, a failed notice must not undo that
+        await EmailService().send_2fa_recovery_notification(
+            to_email=email,
+            ip_address=ip_address,
+            timestamp=datetime.now(timezone.utc).isoformat(timespec="seconds")
+        )
+        
+        return AuthSuccessResponse(
+            success=True,
+            message="Two-factor authentication has been turned off. Set it up again from your security settings."
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error verifying 2FA recovery for user {user_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to process recovery request"
+        )

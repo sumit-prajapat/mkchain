@@ -220,11 +220,13 @@ class TestTOTPDisable:
         """Test successful 2FA disablement"""
         # Mock TOTP service
         mock_service_instance = Mock()
+        mock_service_instance.check_2fa_status = AsyncMock(return_value=True)
+        mock_service_instance.verify_totp_code = AsyncMock(return_value=True)
         mock_service_instance.disable_totp = AsyncMock(return_value=True)
         mock_totp_service.return_value = mock_service_instance
         
         # Make request
-        response = client.post("/api/auth/2fa/disable", json={"password": "current_password"})
+        response = client.post("/api/auth/2fa/disable", json={"code": "123456"})
         
         # Assert response
         assert response.status_code == 200
@@ -237,11 +239,12 @@ class TestTOTPDisable:
         """Test disable fails when 2FA is not enabled"""
         # Mock TOTP service
         mock_service_instance = Mock()
+        mock_service_instance.check_2fa_status = AsyncMock(return_value=False)
         mock_service_instance.disable_totp = AsyncMock(return_value=False)
         mock_totp_service.return_value = mock_service_instance
         
         # Make request
-        response = client.post("/api/auth/2fa/disable", json={"password": "current_password"})
+        response = client.post("/api/auth/2fa/disable", json={"code": "123456"})
         
         # Assert error response
         assert response.status_code == 400
