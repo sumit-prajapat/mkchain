@@ -8,6 +8,7 @@ context on ``request.state``:
 - ``organization_id``  (str UUID, or None if the user has no organization yet)
 - ``user_role``        (owner/admin/analyst/viewer, None for API keys and demo)
 - ``is_demo``, ``is_api_key_auth``
+- ``user_email``       (from the Supabase token; None for API keys and demo)
 
 Two credential types are accepted in ``Authorization: Bearer ...``:
 
@@ -63,7 +64,6 @@ PUBLIC_PATH_PREFIXES = (
     "/api/billing/webhooks/",           # Stripe: authenticated by signature
     "/api/auth/password/",              # password strength / breach checks at signup
     "/api/auth/audit/login-attempt",    # recorded before the user has a session
-    "/api/auth/2fa/recovery/",          # user has lost their second factor
 )
 
 # Organization header is ignored here: these routes take the org from the URL
@@ -108,6 +108,7 @@ def _reset_state(request: Request) -> None:
     request.state.user_role = None
     request.state.is_demo = False
     request.state.is_api_key_auth = False
+    request.state.user_email = None
 
 
 def _resolve_membership(
@@ -161,6 +162,8 @@ def _authenticate_jwt(request: Request, token: str) -> Optional[JSONResponse]:
         return failure
 
     request.state.user_id = str(user_id)
+    # Supabase puts the account's email in the token; 2FA recovery mails it.
+    request.state.user_email = payload.get("email") or None
     if member:
         request.state.organization_id = str(member.organization_id)
         request.state.user_role = member.role

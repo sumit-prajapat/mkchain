@@ -99,8 +99,9 @@ class TOTPRecoveryCode(Base):
     is_used = Column(Boolean, default=False, nullable=False)
     used_at = Column(DateTime(timezone=True))
     expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    failed_attempts = Column(Integer, default=0, server_default="0", nullable=False)  # wrong guesses against this code
     created_at = Column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
-    
+
     __table_args__ = (
         Index('idx_recovery_codes_user_unused', 'user_id', 'is_used'),
         Index('idx_recovery_codes_expires', 'expires_at'),

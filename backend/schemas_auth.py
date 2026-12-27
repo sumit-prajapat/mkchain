@@ -59,13 +59,13 @@ class TOTPVerifyRequest(BaseModel):
 
 
 class TOTPDisableRequest(BaseModel):
-    """Request to disable 2FA"""
-    password: str = Field(..., min_length=1, description="Current password for confirmation")
+    """Request to disable 2FA. Proves the user still holds the second factor."""
+    code: str = Field(..., min_length=6, max_length=8, description="6-digit TOTP code or 8-character backup code")
     
     class Config:
         json_schema_extra = {
             "example": {
-                "password": "current_password"
+                "code": "123456"
             }
         }
 
@@ -462,18 +462,6 @@ class IPWhitelistListResponse(BaseModel):
 # 2FA Recovery via Email Schemas
 # ============================================================================
 
-class TOTPRecoveryRequestRequest(BaseModel):
-    """Request to initiate 2FA recovery via email"""
-    email: str = Field(..., description="User's registered email address")
-    
-    class Config:
-        json_schema_extra = {
-            "example": {
-                "email": "user@example.com"
-            }
-        }
-
-
 class TOTPRecoveryRequestResponse(BaseModel):
     """Response for recovery request"""
     success: bool
@@ -491,17 +479,16 @@ class TOTPRecoveryRequestResponse(BaseModel):
 
 
 class TOTPRecoveryVerifyRequest(BaseModel):
-    """Request to verify recovery code and reset 2FA"""
-    email: str = Field(..., description="User's registered email address")
-    recovery_code: str = Field(..., description="6-digit recovery code from email")
-    new_password: str = Field(..., description="New password to set")
+    """Request to turn off 2FA with the code emailed to the signed-in user"""
+    recovery_code: str = Field(
+        ..., min_length=6, max_length=6, pattern=r"^[0-9]{6}$",
+        description="6-digit recovery code from email",
+    )
     
     class Config:
         json_schema_extra = {
             "example": {
-                "email": "user@example.com",
-                "recovery_code": "123456",
-                "new_password": "NewSecureP@ss123"
+                "recovery_code": "123456"
             }
         }
 
