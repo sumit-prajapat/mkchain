@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOut, Menu, Shield, CreditCard, Building2, Users } from "lucide-react";
+import { LogOut, Menu, Shield, CreditCard, Building2, Users, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -171,6 +171,11 @@ export function Navbar() {
                 <DropdownMenuItem asChild>
                   <Link to="/settings/team" className="flex items-center gap-2">
                     <Users className="h-4 w-4" /> Team
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/settings/security" search={{}} className="flex items-center gap-2">
+                    <KeyRound className="h-4 w-4" /> Security
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>

@@ -11,6 +11,8 @@ import type {
   WatchedAddress,
   BillingDashboard,
   InviteDetails,
+  TwoFactorSetup,
+  TwoFactorStatus,
 } from "./types";
 
 const api = axios.create({ baseURL: API_URL, timeout: 180_000 });
@@ -38,6 +40,14 @@ async function handleUnauthorized() {
   }
 }
 
+/** The organization requires 2FA and this user hasn't set it up: every other call is refused until they do. */
+export const TWO_FACTOR_SETUP_PATH = "/settings/security";
+
+function sendToTwoFactorSetup() {
+  if (typeof window === "undefined" || window.location.pathname.startsWith(TWO_FACTOR_SETUP_PATH)) return;
+  window.location.href = `${TWO_FACTOR_SETUP_PATH}?required=1`;
+}
+
 api.interceptors.request.use(async (config) => {
   for (const [key, value] of Object.entries(await authHeaders())) {
     config.headers[key] = value;
@@ -50,6 +60,8 @@ api.interceptors.response.use(
   async (error) => {
     if (error?.response?.status === 401) {
       await handleUnauthorized();
+    } else if (error?.response?.status === 403 && error.response.data?.error === "2fa_required") {
+      sendToTwoFactorSetup();
     }
     return Promise.reject(error);
   },
@@ -251,6 +263,29 @@ export const endpoints = {
 
   getInvoice: (id: number) =>
     api.get(`/api/billing/invoices/${id}`).then((r) => r.data),
+
+  // Two-factor authentication
+  twoFactorStatus: () => api.get<TwoFactorStatus>("/api/auth/2fa/status").then((r) => r.data),
+
+  /** Starts setup: a new secret, its QR code and 10 backup codes. 2FA stays off until enabled. */
+  twoFactorSetup: () => api.post<TwoFactorSetup>("/api/auth/2fa/setup").then((r) => r.data),
+
+  twoFactorEnable: (code: string) => api.post("/api/auth/2fa/enable", { code }).then((r) => r.data),
+
+  /** Takes a current authenticator code or an unused backup code. */
+  twoFactorDisable: (code: string) => api.post("/api/auth/2fa/disable", { code }).then((r) => r.data),
+
+  regenerateBackupCodes: () =>
+    api.post<{ backup_codes: string[] }>("/api/auth/2fa/backup-codes/regenerate").then((r) => r.data.backup_codes),
+
+  /** Emails a one-time code to the address on the signed-in account. */
+  twoFactorRecoveryRequest: () =>
+    api
+      .post<{ success: boolean; message: string; expires_in_minutes: number }>("/api/auth/2fa/recovery/request")
+      .then((r) => r.data),
+
+  twoFactorRecoveryVerify: (recoveryCode: string) =>
+    api.post("/api/auth/2fa/recovery/verify", { recovery_code: recoveryCode }).then((r) => r.data),
 };
 
 function normalizeEntities(
