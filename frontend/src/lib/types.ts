@@ -139,6 +139,19 @@ export interface InviteDetails {
   created_at: string;
 }
 
+export interface TwoFactorStatus {
+  is_enabled: boolean;
+  verified_at?: string | null;
+}
+
+export interface TwoFactorSetup {
+  /** Base32 secret, for typing into an authenticator by hand. */
+  secret: string;
+  /** PNG data URL of the otpauth QR code. */
+  qr_code_url: string;
+  backup_codes: string[];
+}
+
 export interface AlertItem {
   id: string;
   type?: string; // new_tx | high_risk | mixer | darkweb
